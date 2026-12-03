@@ -1596,8 +1596,8 @@ function toMenu(){S=null;resetOwners();$('overlay').hidden=true;$('hud').hidden=
 // Önce AB/İngiltere kullanıcıları için Google'ın izin formu (UMP) sorulur; izin yoksa reklam istenmez.
 const ADS=(()=>{
  const C=window.Capacitor,native=!!(C&&C.isNativePlatform&&C.isNativePlatform()&&C.nativePromise);
- // TEST reklam birimleri (Google'ın herkese açık örnek kimlikleri). Yayından önce kendi AdMob kimliklerinle değiştir, TESTING=false yap.
- const IDS={reward:'ca-app-pub-3940256099942544/5224354917',inter:'ca-app-pub-3940256099942544/1033173712'},TESTING=true;
+ // Gerçek AdMob reklam birimleri (Sancak). Kendi reklamlarına tıklama; test için cihazını AdMob'da test cihazı olarak ekle.
+ const IDS={reward:'ca-app-pub-4773324674385663/2227914255',inter:'ca-app-pub-4773324674385663/9970672907'},TESTING=false;
  const INTER_GAP=4*60e3,REWARD_GAP=150; // geçiş reklamı en az 4 dk arayla; ödül en az 150 oyun saniyesi arayla
  const call=(m,o)=>C.nativePromise('AdMob',m,o||{});
  let ready=false,rewardReady=false,interReady=false,lastInter=Date.now(),busy=false,privacy=false;

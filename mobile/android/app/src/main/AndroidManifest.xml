@@ -33,7 +33,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
-        <!-- AdMob uygulama kimliği: şimdilik Google TEST kimliği. Yayından önce kendi kimliğinle değiştir. -->
+        <!-- AdMob uygulama kimliği (Sancak) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="@string/admob_app_id" />
