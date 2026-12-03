@@ -1,4 +1,4 @@
-package com.sancakoyun.app;
+package co.ata.sancak;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

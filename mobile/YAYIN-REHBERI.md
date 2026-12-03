@@ -3,7 +3,7 @@
 ## Hazır olanlar
 | Ne | Nerede |
 |---|---|
-| Android projesi (Capacitor 9) — paket adı `com.sancakoyun.app` | `mobile/android/` |
+| Android projesi (Capacitor 9) — paket adı `co.ata.sancak` | `mobile/android/` |
 | Oyun dosyalarını uygulamaya kopyalama | `npm run sync` (kök `index.html` + `maps/`) |
 | AdMob: ödüllü reklam (🎁 düğmesi), maç sonu geçiş reklamı, AB izin formu (UMP), ☰ → Gizlilik seçenekleri | `index.html` içindeki `ADS` modülü |
 | Simge, uyarlanır simge, açılış ekranı | `mobile/android/app/src/main/res/` (üretici: `tools/make-icons.html`) |
@@ -17,7 +17,7 @@
 1. **Google Play Console** geliştirici hesabı aç (tek seferlik 25 $, kimlik doğrulama). Kişisel hesaplarda yayından önce **12 test kullanıcısıyla 14 gün kapalı test** zorunlu.
 2. **AdMob** hesabı aç → Uygulama ekle (Android, "Henüz yayında değil") → iki reklam birimi oluştur: *Ödüllü* ve *Geçiş*.
 3. AdMob'da **Gizlilik ve mesajlaşma → GDPR mesajı** oluştur ve yayınla (AB kullanıcılarına izin formu bunun sayesinde çıkar).
-4. Gizlilik politikasındaki `[GELİŞTİRİCİ ADI]`, `[E-POSTA]`, `[TARİH]` yerlerini doldur ve sayfayı herkese açık bir adreste yayınla (ör. GitHub Pages). Bu adresi Play Console'a ve AdMob'a gir.
+4. Gizlilik politikasındaki Gizlilik politikası yayında: https://ataozer.github.io/sancak-gizlilik/. Bu adresi Play Console'a ve AdMob'a gir.
 5. Bir web siten varsa köküne `app-ads.txt` koy (AdMob içeriğini verir) ve Play'deki "web sitesi" alanına o adresi yaz.
 
 ## Gerçek reklam kimliklerine geçiş (yayından önce ŞART)

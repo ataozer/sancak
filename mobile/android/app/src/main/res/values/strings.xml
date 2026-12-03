@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Sancak</string>
     <string name="title_activity_main">Sancak</string>
-    <string name="package_name">com.sancakoyun.app</string>
-    <string name="custom_url_scheme">com.sancakoyun.app</string>
+    <string name="package_name">co.ata.sancak</string>
+    <string name="custom_url_scheme">co.ata.sancak</string>
     <string name="admob_app_id">ca-app-pub-4773324674385663~7536081255</string>
 </resources>

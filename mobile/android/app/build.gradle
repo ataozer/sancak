@@ -13,13 +13,13 @@ def ks = new Properties()
 if (ksFile.exists()) { ks.load(new FileInputStream(ksFile)) }
 
 android {
-    namespace = "com.sancakoyun.app"
+    namespace = "co.ata.sancak"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.sancakoyun.app"
+        applicationId "co.ata.sancak"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 3
-        versionName "1.0.2"
+        versionCode 4
+        versionName "1.0.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
