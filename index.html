@@ -1598,9 +1598,9 @@ const ADS=(()=>{
  const C=window.Capacitor,native=!!(C&&C.isNativePlatform&&C.isNativePlatform()&&C.nativePromise);
  // Gerçek AdMob reklam birimleri (Sancak). Kendi reklamlarına tıklama; test için cihazını AdMob'da test cihazı olarak ekle.
  const IDS={reward:'ca-app-pub-4773324674385663/2227914255',inter:'ca-app-pub-4773324674385663/9970672907'},TESTING=false;
- const INTER_GAP=4*60e3,REWARD_GAP=150; // geçiş reklamı en az 4 dk arayla; ödül en az 150 oyun saniyesi arayla
+ const INTER_GAP=3*60e3,REWARD_GAP=150; // geçiş reklamları arasında en az 3 dk; ödül en az 150 oyun saniyesi arayla
  const call=(m,o)=>C.nativePromise('AdMob',m,o||{});
- let ready=false,rewardReady=false,interReady=false,lastInter=Date.now(),busy=false,privacy=false;
+ let ready=false,rewardReady=false,interReady=false,lastInter=0,busy=false,privacy=false;
  const loadReward=()=>{if(!ready)return;rewardReady=false;call('prepareRewardVideoAd',{adId:IDS.reward,isTesting:TESTING}).then(()=>{rewardReady=true},()=>setTimeout(loadReward,60e3))};
  const loadInter=()=>{if(!ready)return;interReady=false;call('prepareInterstitial',{adId:IDS.inter,isTesting:TESTING}).then(()=>{interReady=true},()=>setTimeout(loadInter,60e3))};
  async function init(){if(!native)return;
@@ -1621,9 +1621,13 @@ const ADS=(()=>{
    const wasPaused=S?S.paused:true;if(S)S.paused=true;
    try{await call('showRewardVideoAd');return true}catch(e){return false}
    finally{busy=false;if(S)S.paused=wasPaused;loadReward()}},
-  // maç bitip menüye dönerken; sık değil
-  async maybeInterstitial(){if(!ready||!interReady||busy||Date.now()-lastInter<INTER_GAP)return;busy=true;interReady=false;
-   try{await call('showInterstitial')}catch(e){}finally{busy=false;lastInter=Date.now();loadInter()}}
+  // maça girerken ve maç bitip menüye dönerken; aralarında en az INTER_GAP. Reklam KAPANINCA çözülür.
+  async maybeInterstitial(){if(!ready||!interReady||busy||Date.now()-lastInter<INTER_GAP)return false;busy=true;interReady=false;
+   const hs=[];
+   try{await new Promise(res=>{const done=()=>res();
+     hs.push(C.addListener('AdMob','interstitialAdDismissed',done),C.addListener('AdMob','interstitialAdFailedToShow',done));
+     setTimeout(done,90e3);call('showInterstitial').catch(done)})}
+   catch(e){}finally{for(const h of hs)try{h.remove()}catch(e){}busy=false;lastInter=Date.now();loadInter()}return true}
  }})();
 function adRewardGold(p){return Math.max(400,Math.round(p.goldRate*90/50)*50)}
 function updateAdBtn(){const b=$('adBtn');if(!b)return;const p=S&&S.player;
@@ -1649,7 +1653,7 @@ document.querySelectorAll('#diffRow button').forEach(b=>b.onclick=()=>{opts.diff
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=+b.dataset.v;
  if(k==='ai'){opts.ai=clamp(opts.ai+v,2,24);$('aiN').textContent=opts.ai}else{opts.min=clamp(opts.min+v,0,120);$('minN').textContent=opts.min}});
 async function selectMap(id){try{await loadMap(id);fitCam();cam.s*=1.6;cam.x+=innerWidth/cam.s*.3}catch(err){$('loading').hidden=true;alert(err.message)}}
-$('start').onclick=async()=>{opts.name=$('nameIn').value.trim()||'Benim Beyliğim';await loadMap(opts.map);$('menu').hidden=true;$('hud').hidden=false;newGame();fitCam();updateHud()};
+$('start').onclick=async()=>{const b=$('start');if(b.disabled)return;b.disabled=true;try{await ADS.maybeInterstitial()}finally{b.disabled=false}opts.name=$('nameIn').value.trim()||'Benim Beyliğim';await loadMap(opts.map);$('menu').hidden=true;$('hud').hidden=false;newGame();fitCam();updateHud()};
 
 addEventListener('resize',resize);
 buildSprites();resize();requestAnimationFrame(loop);

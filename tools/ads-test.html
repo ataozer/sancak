@@ -3,10 +3,11 @@
 <script>
 // Geliştirme: Android'deki AdMob eklentisini taklit ederek reklam akışını tarayıcıda dener.
 window.__adLog=[];
-window.Capacitor={isNativePlatform:()=>true,nativePromise:(plugin,m,o)=>{__adLog.push(m);
+window.__L={};window.Capacitor={isNativePlatform:()=>true,addListener:(pl,ev,cb)=>{(__L[ev]=__L[ev]||[]).push(cb);return{remove(){__L[ev]=__L[ev].filter(x=>x!==cb)}}},nativePromise:(plugin,m,o)=>{__adLog.push(m);
  const ok=v=>new Promise(r=>setTimeout(()=>r(v),50));
  if(m==='requestConsentInfo')return ok({status:'REQUIRED',isConsentFormAvailable:true,canRequestAds:false,privacyOptionsRequirementStatus:'REQUIRED'});
  if(m==='showConsentForm')return ok({status:'OBTAINED',canRequestAds:true,privacyOptionsRequirementStatus:'REQUIRED'});
+ if(m==='showInterstitial'){setTimeout(()=>{window.__dismissT=performance.now();(__L.interstitialAdDismissed||[]).forEach(f=>f())},300);return ok({})}
  if(m==='showRewardVideoAd')return ok({type:'coins',amount:1});
  return ok({})}};
 fetch('/index.html').then(r=>r.text()).then(t=>{t=t.replace('<head>','<head><base href="/">');document.open();document.write(t);document.close()});
