@@ -50,6 +50,7 @@ jobs:
     needs: android
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: cikti }
       - name: KVM
@@ -62,20 +63,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            mkdir -p deneme
-            APK=$(find cikti -name '*.apk' | head -1); echo "APK: $APK"
-            adb install -r "$APK" > deneme/kurulum.txt 2>&1 || true
-            cat deneme/kurulum.txt
-            adb logcat -c
-            adb shell monkey -p com.sancakoyun.app -c android.intent.category.LAUNCHER 1 || true
-            sleep 25
-            adb shell pidof com.sancakoyun.app > deneme/pid.txt 2>&1 || echo "SÜREÇ YOK (çöktü)" > deneme/pid.txt
-            cat deneme/pid.txt
-            adb exec-out screencap -p > deneme/ekran.png || true
-            adb logcat -d -v time > deneme/logcat.txt || true
-            grep -E "AndroidRuntime|FATAL|Capacitor|chromium|AdMob|Ads" deneme/logcat.txt | tail -150 > deneme/ozet.txt || true
-            cat deneme/ozet.txt | tail -60
+          script: bash .github/deneme.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: deneme, path: deneme }
