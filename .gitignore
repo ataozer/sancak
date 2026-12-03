@@ -10,3 +10,4 @@ keystore.properties
 # Capacitor her derlemede yeniden kopyalar
 mobile/android/app/src/main/assets/public/
 mobile/www/
+mobile/cikti/
