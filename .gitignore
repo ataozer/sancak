@@ -1,0 +1,12 @@
+# ham veri setleri ve geliştirme çıktıları (büyük; oyun maps/ içindekileri kullanır)
+data/
+tools/shots/
+node_modules/
+# anahtar ve şifreler asla depoya girmez
+*.jks
+*.keystore
+keystore.properties
+
+# Capacitor her derlemede yeniden kopyalar
+mobile/android/app/src/main/assets/public/
+mobile/www/

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script>
+// Geliştirme: Android'deki AdMob eklentisini taklit ederek reklam akışını tarayıcıda dener.
+window.__adLog=[];
+window.Capacitor={isNativePlatform:()=>true,nativePromise:(plugin,m,o)=>{__adLog.push(m);
+ const ok=v=>new Promise(r=>setTimeout(()=>r(v),50));
+ if(m==='requestConsentInfo')return ok({status:'REQUIRED',isConsentFormAvailable:true,canRequestAds:false,privacyOptionsRequirementStatus:'REQUIRED'});
+ if(m==='showConsentForm')return ok({status:'OBTAINED',canRequestAds:true,privacyOptionsRequirementStatus:'REQUIRED'});
+ if(m==='showRewardVideoAd')return ok({type:'coins',amount:1});
+ return ok({})}};
+fetch('/index.html').then(r=>r.text()).then(t=>{t=t.replace('<head>','<head><base href="/">');document.open();document.write(t);document.close()});
+</script>

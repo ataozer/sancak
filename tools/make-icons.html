@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Sancak simge üretici</title>
+<body style="background:#222;color:#ddd;font:14px system-ui">
+<div id="out"></div>
+<script>
+// Geliştirme aracı: uygulama simgesi, uyarlanır simge katmanları ve açılış ekranlarını çizip mobile/ altına yazar.
+// Kullanım: geliştirme sunucusu açıkken http://localhost:5178/tools/make-icons.html → "Hepsini üret".
+const RES='mobile/android/app/src/main/res/';
+const BG1='#9a2a1c',BG2='#4e130c';
+function emblem(g,cx,cy,R){
+ g.save();g.lineJoin='round';g.lineCap='round';
+ const px=cx-.42*R;
+ // direk
+ g.fillStyle='#2e1a0e';g.fillRect(px-.055*R,cy-.80*R,.11*R,1.68*R);
+ g.fillStyle='#4a2c16';g.fillRect(px-.02*R,cy-.80*R,.035*R,1.68*R);
+ // mızrak ucu
+ g.beginPath();g.moveTo(px,cy-1.0*R);g.lineTo(px+.1*R,cy-.80*R);g.lineTo(px,cy-.74*R);g.lineTo(px-.1*R,cy-.80*R);g.closePath();
+ const tg=g.createLinearGradient(px-.1*R,0,px+.1*R,0);tg.addColorStop(0,'#fff0b8');tg.addColorStop(1,'#b8862e');g.fillStyle=tg;g.fill();
+ g.strokeStyle='#2a160c';g.lineWidth=.03*R;g.stroke();
+ // dalgalanan çatal uçlu sancak
+ const top=cy-.72*R,bot=cy+.02*R,x1=cx+.82*R,mid=(top+bot)/2;
+ g.beginPath();g.moveTo(px+.05*R,top);
+ g.bezierCurveTo(cx-.05*R,top-.16*R,cx+.35*R,top+.14*R,x1,top-.02*R);
+ g.lineTo(cx+.40*R,mid+.02*R);
+ g.lineTo(x1-.02*R,bot+.06*R);
+ g.bezierCurveTo(cx+.35*R,bot+.2*R,cx-.05*R,bot-.1*R,px+.05*R,bot);
+ g.closePath();
+ const fg=g.createLinearGradient(px,top,x1,bot);fg.addColorStop(0,'#ffe9a6');fg.addColorStop(.55,'#e8bf5c');fg.addColorStop(1,'#b98a2c');
+ g.fillStyle=fg;g.fill();g.strokeStyle='#2a160c';g.lineWidth=.045*R;g.stroke();
+ // kumaş kıvrımı gölgesi
+ g.save();g.clip();g.fillStyle='rgba(120,70,10,.22)';g.beginPath();g.ellipse(cx+.15*R,mid+.05*R,.12*R,.5*R,.3,0,7);g.fill();g.restore();
+ // sekiz köşeli yıldız
+ const sx=cx-.02*R,sy=mid-.02*R,r1=.17*R,r2=.075*R;g.beginPath();
+ for(let i=0;i<16;i++){const a=-Math.PI/2+i*Math.PI/8,d=i%2?r2:r1;i?g.lineTo(sx+Math.cos(a)*d,sy+Math.sin(a)*d):g.moveTo(sx+Math.cos(a)*d,sy+Math.sin(a)*d)}
+ g.closePath();g.fillStyle='#8f2216';g.fill();
+ g.restore();
+}
+function bg(g,w,h,shape){
+ const gr=g.createRadialGradient(w*.42,h*.38,0,w/2,h/2,Math.max(w,h)*.72);gr.addColorStop(0,BG1);gr.addColorStop(1,BG2);g.fillStyle=gr;
+ g.beginPath();if(shape==='round')g.arc(w/2,h/2,w/2,0,7);else if(shape==='rounded'){const r=w*.18;g.roundRect(0,0,w,h,r)}else g.rect(0,0,w,h);g.fill();
+ // ince altın halka
+ g.save();g.clip();g.strokeStyle='rgba(232,191,92,.55)';g.lineWidth=w*.025;g.beginPath();
+ if(shape==='round')g.arc(w/2,h/2,w/2-w*.05,0,7);else g.roundRect(w*.05,h*.05,w*.9,h*.9,w*.13);g.stroke();g.restore();
+}
+function cv(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);return c}
+const icon=(s,shape)=>cv(s,s,(g,w)=>{bg(g,w,w,shape);emblem(g,w/2,w/2+w*.04,w*.36)});
+const fore=s=>cv(s,s,(g,w)=>emblem(g,w/2,w/2+w*.03,w*.25)); // 108dp içinde 66dp güvenli alan
+const splash=(w,h)=>cv(w,h,(g)=>{g.fillStyle='#1a1712';g.fillRect(0,0,w,h);const m=Math.min(w,h);
+ const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,m*.6);gr.addColorStop(0,'rgba(154,42,28,.35)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ emblem(g,w/2,h/2-m*.06,m*.17);
+ g.font=`700 ${Math.round(m*.075)}px Georgia,serif`;g.textAlign='center';g.fillStyle='#e8bf5c';g.letterSpacing=Math.round(m*.012)+'px';g.fillText('SANCAK',w/2,h/2+m*.24)});
+async function save(rel,c){const r=await fetch('/__file?p='+encodeURIComponent(rel),{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw new Error(rel+' '+r.status)}
+// Play mağazası öne çıkan görseli (1024×500): oyun haritası + sancak + ad
+async function feature(){
+ const img=new Image();img.src='/mobile/store/screenshot-1.png?'+Date.now();await img.decode();
+ const c=cv(1024,500,(g,w,h)=>{const sc=w/img.width;g.drawImage(img,0,(img.height*sc-h)/-2*.0-img.height*sc*.28,w,img.height*sc);
+  const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'rgba(26,18,10,.92)');gr.addColorStop(.42,'rgba(26,18,10,.72)');gr.addColorStop(.7,'rgba(26,18,10,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  emblem(g,150,235,110);
+  g.textAlign='left';g.fillStyle='#e8bf5c';g.font='700 84px Georgia,serif';g.letterSpacing='6px';g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=8;g.fillText('SANCAK',270,240);
+  g.letterSpacing='0px';g.fillStyle='#f3e8cc';g.font='italic 26px Georgia,serif';g.fillText('Beylikler çağında toprak, altın ve kılıç',274,290)});
+ await save('mobile/store/feature-1024x500.png',c);document.getElementById('out').appendChild(c);return 'ok'}
+async function all(){
+ const D={mdpi:1,hdpi:1.5,xhdpi:2,xxhdpi:3,xxxhdpi:4},files=[];
+ for(const[k,m]of Object.entries(D)){
+  await save(RES+`mipmap-${k}/ic_launcher.png`,icon(48*m,'rounded'));
+  await save(RES+`mipmap-${k}/ic_launcher_round.png`,icon(48*m,'round'));
+  await save(RES+`mipmap-${k}/ic_launcher_foreground.png`,fore(108*m));files.push(k)}
+ const SPL={'drawable':[480,320],'drawable-port-mdpi':[320,480],'drawable-port-hdpi':[480,800],'drawable-port-xhdpi':[720,1280],'drawable-port-xxhdpi':[960,1600],'drawable-port-xxxhdpi':[1280,1920],
+  'drawable-land-mdpi':[480,320],'drawable-land-hdpi':[800,480],'drawable-land-xhdpi':[1280,720],'drawable-land-xxhdpi':[1600,960],'drawable-land-xxxhdpi':[1920,1280]};
+ for(const[d,[w,h]]of Object.entries(SPL))await save(RES+d+'/splash.png',splash(w,h));
+ await save('mobile/store/icon-512.png',icon(512,'square'));
+ const o=document.getElementById('out');o.innerHTML='';for(const c of[icon(192,'rounded'),icon(192,'round'),fore(216),icon(512,'square'),splash(360,640)]){c.style.margin='6px';o.appendChild(c)}
+ return 'ok '+files.join(',')}
+</script>
+<button onclick="all().then(r=>document.title=r)">Hepsini üret</button>
+</body>

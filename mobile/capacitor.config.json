@@ -1,0 +1,9 @@
+{
+  "appId": "com.sancakoyun.app",
+  "appName": "Sancak",
+  "webDir": "www",
+  "android": { "backgroundColor": "#1a1712" },
+  "plugins": {
+    "AdMob": {}
+  }
+}
