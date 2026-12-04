@@ -1737,33 +1737,55 @@ function drawOverlays(now,oldA){
  ctx.globalAlpha=1;
 }
 // ---- cephedeki askerler: saldıran ve savunan birlikler sınırda karşı karşıya durur, cephe ilerledikçe yürür
-function frontSpots(a,K,def){const out=[];if(!a.cands.length)return out;
- for(let k=0;k<K*3&&out.length<K;k++){const t=a.cands[(rnd()*a.cands.length)|0];let q=-1;
-  for(const n of[t-1,t+1,t-W,t+W])if(n>=0&&n<N&&owner[n]===a.att){q=n;break}
-  if(q<0)continue;const ux=tx(t)-tx(q),uy=ty(t)-ty(q),j=()=>(rnd()-.5)*.5;
-  out.push(def?{x:tx(t)+.5-ux*.05+j(),y:ty(t)+.5-uy*.05+j(),f:ux<0?1:-1}:{x:tx(q)+.5+ux*.25+j(),y:ty(q)+.5+uy*.25+j(),f:ux>=0?1:-1})}
- return out}
 const UNIT_K=[0,1,0,2,0,1,0,2,1];
-function syncSquad(list,spots){for(let i=0;i<spots.length;i++){const p=spots[i];if(list[i]){list[i].tx=p.x;list[i].ty=p.y;list[i].f=p.f}else list.push({x:p.x,y:p.y,tx:p.x,ty:p.y,f:p.f,ph:rnd()*6,k:UNIT_K[list.length%UNIT_K.length]})}list.length=Math.min(list.length,Math.max(spots.length,0))}
+// asker boyu: harita ölçeğine göre küçük; ordular kalabalık görünür
+function solZ(s){return clamp(s*.28,2.6,7)}
+// cephe askerleri: her asker kendi cephe karosunda kalır, karo alınınca en yakın yeni karoya ilerler (zıplamaz)
+function frontTile(a,x,y){const X=x|0,Y=y|0;let b=-1,bd=1e9;for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const xx=X+i,yy=Y+j;if(xx<0||yy<0||xx>=W||yy>=H)continue;const t=yy*W+xx;if(owner[t]!==a.tgt||!adjTo(t,a.att))continue;const d=i*i+j*j;if(d<bd){bd=d;b=t}}return b}
+function placeOnFront(u,a,t,def){if(t==null||t<0||owner[t]!==a.tgt)return false;let q=-1;const x=t%W;for(const n of[x>0?t-1:-1,x<W-1?t+1:-1,t-W,t+W])if(n>=0&&n<N&&owner[n]===a.att){q=n;break}
+ if(q<0)return false;const ux=tx(t)-tx(q),uy=ty(t)-ty(q);u.t=t;
+ if(def){u.tx=tx(t)+.5-ux*.12+u.jx;u.ty=ty(t)+.5-uy*.12+u.jy;u.f=ux<0?1:ux>0?-1:u.f||1}else{u.tx=tx(q)+.5+ux*.3+u.jx;u.ty=ty(q)+.5+uy*.3+u.jy;u.f=ux>0?1:ux<0?-1:u.f||1}return true}
+function updSquad(a,list,K,def){if(list.length>K)list.length=K;
+ for(const u of list){if(u.t!=null&&owner[u.t]===a.tgt&&adjTo(u.t,a.att))continue;
+  if(!placeOnFront(u,a,frontTile(a,u.tx,u.ty),def))placeOnFront(u,a,a.cands[(rnd()*a.cands.length)|0],def)}
+ let tries=0;while(list.length<K&&tries<K*3&&a.cands.length){tries++;const u={jx:(rnd()-.5)*.72,jy:(rnd()-.5)*.72,ph:rnd()*6,k:UNIT_K[list.length%UNIT_K.length],f:1};
+  if(!placeOnFront(u,a,a.cands[(rnd()*a.cands.length)|0],def))continue;u.x=u.tx;u.y=u.ty;list.push(u)}}
 function drawArmies(now,s){
- const [vx0,vy0]=s2w(-40,-40),[vx1,vy1]=s2w(innerWidth+40,innerHeight+40),z=clamp(s*1.1,7,26);
+ const [vx0,vy0]=s2w(-40,-40),[vx1,vy1]=s2w(innerWidth+40,innerHeight+40),z=solZ(s);
  for(const a of S.attacks){if(!a.cands.length||a.fx==null)continue;
   if(a.fx<vx0-30||a.fx>vx1+30||a.fy<vy0-30||a.fy>vy1+30)continue;
-  const K=clamp(Math.round(Math.sqrt(a.troops)/(a.tgt<0?5:3)),1,30),Kd=a.tgt>=0?clamp(Math.round(K*.65),1,20):0;
+  const K=clamp(Math.round(Math.sqrt(a.troops)/(a.tgt<0?1.6:1.1)),4,140),Kd=a.tgt>=0?clamp(Math.round(K*.6),3,90):0;
   if(!a.sol){a.sol=[];a.dsol=[];a.solT=0}
-  if(now-a.solT>850){a.solT=now;syncSquad(a.sol,frontSpots(a,K,false));syncSquad(a.dsol,Kd?frontSpots(a,Kd,true):[])}
+  if(now-a.solT>600){a.solT=now;updSquad(a,a.sol,K,false);if(Kd)updSquad(a,a.dsol,Kd,true);else a.dsol.length=0}
   const ac=S.realms[a.att].color,dc=a.tgt>=0?S.realms[a.tgt].color:null,sq=[];
-  for(const u of a.sol){u.x+=(u.tx-u.x)*.05;u.y+=(u.ty-u.y)*.05;sq.push([u,ac,false])}
-  if(dc)for(const u of a.dsol){u.x+=(u.tx-u.x)*.05;u.y+=(u.ty-u.y)*.05;sq.push([u,dc,true])}
+  const walk=u=>{const dx=u.tx-u.x,dy=u.ty-u.y,L=Math.hypot(dx,dy);if(L>3){u.x=u.tx;u.y=u.ty;return}const st=Math.max(.012,L*.035);if(L<=st){u.x=u.tx;u.y=u.ty}else{u.x+=dx/L*st;u.y+=dy/L*st}};
+  for(const u of a.sol){walk(u);sq.push([u,ac,false])}
+  if(dc)for(const u of a.dsol){walk(u);sq.push([u,dc,true])}
   sq.sort((p,q)=>p[0].y-q[0].y);
-  for(const[u,c,d]of sq){if(u.x<vx0||u.x>vx1||u.y<vy0||u.y>vy1)continue;const[x,y]=w2s(u.x,u.y),mv=Math.hypot(u.tx-u.x,u.ty-u.y)>.05;
+  for(const[u,c,d]of sq){if(u.x<vx0||u.x>vx1||u.y<vy0||u.y>vy1)continue;const[x,y]=w2s(u.x,u.y),mv=Math.hypot(u.tx-u.x,u.ty-u.y)>.03;
    drawSoldier(x,y,z,c,u.f,now/(mv?140:420)+u.ph,d,a.tgt<0,u.k)}
   if(dc)drawVolley(a.sol,a.dsol,now,z,s);
   // çarpışma tozu
   if(dc&&a.sol.length)for(let k=0;k<Math.min(3,a.sol.length);k++){const u=a.sol[(k*7+((now/400)|0))%a.sol.length],ph=(now/600+k*.37)%1;
-   const[x,y]=w2s(u.x+u.f*.25,u.y);ctx.globalAlpha=(1-ph)*.45;ctx.fillStyle='#e0d2b4';ctx.beginPath();ctx.arc(x,y-z*.3,z*(.2+ph*.6),0,7);ctx.fill()}
+   const[x,y]=w2s(u.x+u.f*.25,u.y);ctx.globalAlpha=(1-ph)*.35;ctx.fillStyle='#e0d2b4';ctx.beginPath();ctx.arc(x,y-z*.3,cam.s*(.06+ph*.16),0,7);ctx.fill()}
   ctx.globalAlpha=1}}
 function drawSoldier(x,y,z,col,f,ph,def,settler,k){
+ if(z<3.6){// çok küçük: renkli gövde, ten rengi baş, silah çizgisi
+  const c=css(col),bb=Math.sin(ph*2)*z*.05;ctx.fillStyle='rgba(20,12,4,.35)';ctx.fillRect(x-z*.28,y-z*.86+bb,z*.56,z*.86);
+  ctx.fillStyle=c;ctx.fillRect(x-z*.22,y-z*.82+bb,z*.44,z*.6);ctx.fillStyle='#f0d0a4';ctx.fillRect(x-z*.16,y-z*.98+bb,z*.32,z*.2);
+  if(k===2&&!settler){ctx.fillStyle='#6e4a2c';ctx.fillRect(x-z*.5,y-z*.3,z*1.0,z*.3)}
+  return}
+ if(z<7.5){const bb=Math.sin(ph*2)*z*.05,c=css(col);ctx.fillStyle='rgba(0,0,0,.15)';ctx.fillRect(x-z*.3,y-z*.06,z*.6,z*.12);
+  if(k===2&&!settler){const g=Math.sin(ph*1.6)*z*.08;ctx.fillStyle='#3b2715';ctx.fillRect(x-z*.38+g,y-z*.32,z*.1,z*.32);ctx.fillRect(x+z*.26-g,y-z*.32,z*.1,z*.32);
+   ctx.fillStyle='#7b5332';ctx.fillRect(x-z*.42,y-z*.58,z*.84,z*.28);ctx.fillRect(x+f*z*.36-z*.1,y-z*.76,z*.2,z*.26);
+   ctx.fillStyle=c;ctx.fillRect(x-z*.13,y-z*.96+bb,z*.26,z*.4);ctx.fillStyle='#e6c49a';ctx.fillRect(x-z*.09,y-z*1.12+bb,z*.18,z*.17);
+   ctx.fillStyle='#cfd4da';ctx.fillRect(x+(f>0?0:-z*.8),y-z*1.0+bb,z*.8,z*.06);return}
+  const st=Math.sin(ph)*z*.1;ctx.fillStyle='#3a2a1a';ctx.fillRect(x-z*.15-st,y-z*.36,z*.11,z*.36);ctx.fillRect(x+z*.04+st,y-z*.36,z*.11,z*.36);
+  ctx.fillStyle=c;ctx.fillRect(x-z*.22,y-z*.78+bb,z*.44,z*.48);ctx.fillStyle='#f0d0a4';ctx.fillRect(x-z*.11,y-z*.98+bb,z*.22,z*.22);
+  if(settler){ctx.fillStyle='#b08a52';ctx.fillRect(x-z*.13,y-z*1.04+bb,z*.26,z*.08)}
+  else if(k===1){ctx.fillStyle='#6b4524';ctx.fillRect(x+f*z*.24-z*.04,y-z*.88+bb,z*.08,z*.6)}
+  else{ctx.fillStyle='#cfd4da';ctx.fillRect(x+f*z*.3-z*.03,y-z*1.18+bb,z*.06,z*.95);if(def){ctx.fillStyle=css(mix(col,[255,255,255],.3));ctx.fillRect(x+f*z*.12-z*.1,y-z*.66+bb,z*.2,z*.3)}}
+  return}
  const b=Math.sin(ph*2)*z*.04,st=Math.sin(ph)*z*.13,lw=Math.max(.8,z*.06);
  if(k===2&&!settler){drawRider(x,y,z,col,f,ph,lw);return}
  ctx.save();ctx.translate(x,y);ctx.scale(f,1);
@@ -1803,17 +1825,19 @@ function drawRider(x,y,z,col,f,ph,lw){
  ctx.restore()}
 // tümen savaşı: iki ordu karşılıklı saf tutar; önde piyade, kanatlarda atlı, arkada okçular
 function drawClash(A,B,now,z){
- const m=clamp(z*1.7/cam.s,.9,3),mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,px=-uy,py=ux;
- const side=(D,sg)=>{const n=clamp(Math.round(Math.sqrt(D.troops)/2),8,32);if(!D.bsol||D.bsol.length!==n){D.bsol=[];const nf=Math.ceil(n*.45),nm=Math.ceil(n*.25),spread=1.5*Math.sqrt(n/12);
-    for(let i=0;i<n;i++){const rank=i<nf?0:i<nf+nm?1:2,j=rank===0?i:rank===1?i-nf:i-nf-nm,cnt=rank===0?nf:rank===1?nm:n-nf-nm,flank=rank===0&&(j===0||j===cnt-1);
-     D.bsol.push({k:rank===2?1:flank?2:0,back:rank===2,rank,lat:((j+(rank===1?.5:0))/Math.max(1,cnt-1)-.5)*spread*(rank===2?.85:1),ph:rnd()*6})}}
-  const out=[];for(const u of D.bsol){const dep=[.32,.62,1][u.rank]+(u.k===2?.08:0),lunge=u.rank===0?Math.max(0,Math.sin(now/560+u.ph))*.13:0;
-   u.x=mx+(-sg*ux*(dep-lunge)+px*u.lat+Math.sin(u.ph*7)*.06)*m;u.y=my+(-sg*uy*(dep-lunge)+py*u.lat+Math.cos(u.ph*5)*.06)*m;u.f=(sg*ux>=0?1:-1);out.push(u)}return out};
+ const m=1,mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,px=-uy,py=ux;
+ const side=(D,sg)=>{const n=clamp(Math.round(Math.sqrt(D.troops)*1.1),16,150);
+  if(!D.bsol||D.bsol.length<n){const n0=Math.max(n,D.bsol?D.bsol.length:0),cols=Math.ceil(Math.sqrt(n0*2.4)),rows=Math.ceil(n0/cols),back=Math.max(1,Math.round(rows*.3));D.bsol=[];
+    for(let i=0;i<n0;i++){const row=i/cols|0,col=i%cols,isB=row>=rows-back,flank=!isB&&(col<2||col>=cols-2);
+     D.bsol.push({k:isB?1:flank?2:0,back:isB,rank:row,dep:.14+row*.13+(rnd()-.5)*.03,lat:(col-(cols-1)/2)*.12+(row%2)*.06+(rnd()-.5)*.03,ph:rnd()*6,dr:rnd()})}
+    const ord=D.bsol.slice().sort((p,q)=>p.dr-q.dr);ord.forEach((u,i)=>u.dr=i)}
+  const out=[];for(const u of D.bsol){if(u.dr>=n)continue;const lunge=u.rank===0?Math.max(0,Math.sin(now/560+u.ph))*.05:0;
+   u.x=mx+(-sg*ux*(u.dep-lunge)+px*u.lat)*m;u.y=my+(-sg*uy*(u.dep-lunge)+py*u.lat)*m;u.f=(sg*ux>=0?1:-1);out.push(u)}return out};
  const a=side(A,1),b=side(B,-1),ca=S.realms[A.owner].color,cb=S.realms[B.owner].color,all=[];
  for(const u of a)all.push([u,ca]);for(const u of b)all.push([u,cb]);all.sort((p,q)=>p[0].y-q[0].y);
  for(const[u,c]of all){const[x,y]=w2s(u.x,u.y);drawSoldier(x,y,z,c,u.f,now/(u.back?700:320)+u.ph,false,false,u.k)}
  drawVolley(a.filter(u=>u.back),b,now,z);drawVolley(b.filter(u=>u.back),a,now,z);
- const[sx,sy]=w2s(mx,my);for(let k=0;k<6;k++){const ph=(now/1300+k/6)%1;ctx.globalAlpha=(1-ph)*.45;ctx.fillStyle=k%2?'#e0d2b4':'#cbb894';ctx.beginPath();ctx.arc(sx+Math.sin(k*2.1+now/900)*z*1.1,sy-z*.25+Math.cos(k*1.7)*z*.4,z*(.2+ph*.65),0,7);ctx.fill()}
+ const[sx,sy]=w2s(mx,my);for(let k=0;k<6;k++){const ph=(now/1300+k/6)%1;ctx.globalAlpha=(1-ph)*.45;ctx.fillStyle=k%2?'#e0d2b4':'#cbb894';ctx.beginPath();ctx.arc(sx+Math.sin(k*2.1+now/900)*cam.s*.45,sy-cam.s*.08+Math.cos(k*1.7)*cam.s*.16,cam.s*(.07+ph*.2),0,7);ctx.fill()}
  // kılıç şimşekleri
  for(let k=0;k<3;k++){const ph=(now/620+k*.33)%1;if(ph>.25)continue;const q=Math.sin(k*3.3+Math.floor(now/620))*.8*m;const[fx,fy]=w2s(mx+px*q,my+py*q);
   ctx.globalAlpha=1-ph*4;ctx.strokeStyle='#fff6d0';ctx.lineWidth=1.5;ctx.beginPath();for(let r=0;r<4;r++){const an=r*Math.PI/4+k;ctx.moveTo(fx+Math.cos(an)*z*.15,fy-z*.6+Math.sin(an)*z*.15);ctx.lineTo(fx+Math.cos(an)*z*.4,fy-z*.6+Math.sin(an)*z*.4)}ctx.stroke()}
@@ -1821,15 +1845,15 @@ function drawClash(A,B,now,z){
 // ok yağmuru: okçular karşı tarafa yay çizerek ok atar
 function drawVolley(A,B,now,z,s){if(!A.length||!B.length)return;
  ctx.strokeStyle='rgba(40,28,16,.9)';ctx.lineWidth=Math.max(1,z*.06);ctx.lineCap='round';
- const shoot=(P,Q)=>{for(let i=0;i<P.length;i++){const u=P[i];if(u.k!==1)continue;const v=Q[(i*3+1)%Q.length],ph=((now/1800)+u.ph*.37)%1;if(ph>.85)continue;const t=ph/.85;
+ const shoot=(P,Q)=>{const step=Math.max(1,Math.round(P.length/14));for(let i=0;i<P.length;i+=step){const u=P[i];if(u.k!==1)continue;const v=Q[(i*3+1)%Q.length],ph=((now/1800)+u.ph*.37)%1;if(ph>.85)continue;const t=ph/.85;
    const x0=u.x+u.f*.2,y0=u.y-.35,x1=v.x,y1=v.y-.2,h=Math.max(.6,Math.hypot(x1-x0,y1-y0)*.35);
    const x=x0+(x1-x0)*t,y=y0+(y1-y0)*t-h*4*t*(1-t),dx=(x1-x0),dy=(y1-y0)-h*4*(1-2*t),L=Math.hypot(dx,dy)||1;
-   const[sx,sy]=w2s(x,y),al=z*.55;ctx.beginPath();ctx.moveTo(sx-dx/L*al,sy-dy/L*al);ctx.lineTo(sx,sy);ctx.stroke()}};
+   const[sx,sy]=w2s(x,y),al=Math.max(3,z*.7);ctx.beginPath();ctx.moveTo(sx-dx/L*al,sy-dy/L*al);ctx.lineTo(sx,sy);ctx.stroke()}};
  shoot(A,B);shoot(B,A)}
 // ---- tümenler: sancak, asker sayısı, yakında yürüyen birlik ve tümen savaşı
 function divPos(d){const a=clamp(acc,0,1);return d.px==null?[d.x,d.y]:[d.px+(d.x-d.px)*a,d.py+(d.y-d.py)*a]}
 function drawDivs(now,s){if(!S.divs.length)return;const plq=[];
- const [vx0,vy0]=s2w(-60,-60),[vx1,vy1]=s2w(innerWidth+60,innerHeight+60),z=clamp(s*1.1,7,26),pid=S.player?.id;
+ const [vx0,vy0]=s2w(-60,-60),[vx1,vy1]=s2w(innerWidth+60,innerHeight+60),z=solZ(s),pid=S.player?.id;
  // savaş grupları: her taraf tek ordu gibi çizilir
  for(const b of S.battles){if(b.x<vx0||b.x>vx1||b.y<vy0||b.y>vy1)continue;const M=[[],[]];
   for(const sd of[0,1])for(const id of b.sd[sd]){const d=S.divs.find(q=>q.id===id);if(d&&d.bt===b.id)M[sd].push(d)}
@@ -1841,12 +1865,13 @@ function drawDivs(now,s){if(!S.divs.length)return;const plq=[];
  for(const d of S.divs){const[wx,wy]=divPos(d);if(wx<vx0||wx>vx1||wy<vy0||wy>vy1)continue;const col=S.realms[d.owner].color,mine=d.owner===pid;let[x,y]=w2s(wx,wy);
   if(mine&&d.st==='march'){const[gx,gy]=w2s(d.wx??d.gx,d.wy??d.gy);ctx.setLineDash([6,5]);ctx.lineDashOffset=-now/60;ctx.strokeStyle=css(col,.85);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(gx,gy);ctx.stroke();ctx.setLineDash([])}
   if(d.st==='battle'){if(S.selDiv===d){const k=clamp(s/6,.85,1.25);ctx.strokeStyle='#ffe7a8';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,(16+3*Math.sin(now/180))*k,0,7);ctx.stroke()}continue}
-  if(s>=4.5){if(!d.sol){d.sol=[];for(let i=0;i<9;i++)d.sol.push({ox:(i%3-1)*.42+(i/3|0)*.08,oy:((i/3)|0)*.34-.34,ph:rnd()*6,k:UNIT_K[i]})}
-   const n=clamp(Math.round(Math.sqrt(d.troops)/4),2,9),mv=d.st==='march';
+  if(s>=4.5){if(!d.sol){d.sol=[];const NS=90,cols=7;for(let i=0;i<NS;i++){const row=i/cols|0,col=i%cols;d.sol.push({ox:-row*.12+(rnd()-.5)*.02,oy:(col-(cols-1)/2)*.1+(row%2)*.05,ph:rnd()*6,k:row===0?2:UNIT_K[i%UNIT_K.length],dr:rnd()})}
+    const ord=d.sol.slice().sort((p,q)=>p.dr-q.dr);ord.forEach((u,i)=>u.dr=i)}
+   const n=clamp(Math.round(Math.sqrt(d.troops)/1.2),6,90),mv=d.st==='march';
    // yürüyüş tozu
-   if(mv){for(let k=0;k<3;k++){const ph=(now/700+k/3+d.id*.13)%1,[qx,qy]=w2s(wx-d.f*(.3+ph*.5),wy+.05);ctx.globalAlpha=(1-ph)*.32;ctx.fillStyle='#d8c8a4';ctx.beginPath();ctx.arc(qx,qy,z*(.12+ph*.3),0,7);ctx.fill()}ctx.globalAlpha=1}
-   for(let i=0;i<n;i++){const u=d.sol[i];u.x=wx+u.ox*d.f;u.y=wy+u.oy;u.f=d.f}
-   const L=d.sol.slice(0,n).sort((p,q)=>p.y-q.y);for(const u of L){const[ux,uy]=w2s(u.x,u.y);drawSoldier(ux,uy,z*.9,col,d.f,now/(mv?130:420)+u.ph,false,false,u.k)}}
+   if(mv){for(let k=0;k<3;k++){const ph=(now/700+k/3+d.id*.13)%1,[qx,qy]=w2s(wx-d.f*(.3+ph*.5),wy+.05);ctx.globalAlpha=(1-ph)*.32;ctx.fillStyle='#d8c8a4';ctx.beginPath();ctx.arc(qx,qy,cam.s*(.05+ph*.12),0,7);ctx.fill()}ctx.globalAlpha=1}
+   const L=[];for(const u of d.sol){if(u.dr>=n)continue;u.x=wx+(u.ox+.25)*d.f;u.y=wy+u.oy;u.f=d.f;L.push(u)}
+   L.sort((p,q)=>p.y-q.y);for(const u of L){const[ux,uy]=w2s(u.x,u.y);drawSoldier(ux,uy,z,col,d.f,now/(mv?130:420)+u.ph,false,false,u.k)}}
   plq.push([d,x,y,col,false])}
  const plaque=(x,y,py,col,txt,red,sel)=>{const k=clamp(s/6,.85,1.25),bh=20*k;ctx.font=`700 ${12*k|0}px system-ui,sans-serif`;const bw=Math.max(46*k,ctx.measureText(txt).width+14*k);
   if(sel){ctx.strokeStyle='#ffe7a8';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,(16+3*Math.sin(now/180))*k,0,7);ctx.stroke()}
@@ -1870,16 +1895,16 @@ function thinBar(x,y,w,r,ca,cb){r=clamp(r,0,1);ctx.fillStyle='rgba(12,8,4,.75)';
  ctx.fillStyle='#fff6dc';ctx.fillRect(x-w/2+w*r-.75,y-3,1.5,6)}
 // kuşatma sahnesi: hazırlıkta ordu şehrin çevresine yayılır, çadır ve mancınık kurulur; saldırıda taş ve ok yağar
 function drawSiege(tw,now,s){const g=tw.sg,att=S.realms[g.by];if(!att||!att.alive)return;
- const a=S.attacks.find(q=>q.att===g.by&&q.tgt===tw.owner),z=clamp(s*1.1,7,26),col=att.color,dcol=S.realms[tw.owner].color;
+ const a=S.attacks.find(q=>q.att===g.by&&q.tgt===tw.owner),z=clamp(s*.6,4,15),zs=solZ(s),col=att.color,dcol=S.realms[tw.owner].color;
  const [vx0,vy0]=s2w(-80,-80),[vx1,vy1]=s2w(innerWidth+80,innerHeight+80);if(tw.x<vx0-8||tw.x>vx1+8||tw.y<vy0-8||tw.y>vy1+8)return;
- const tr=townRadius(tw)*TOWN_K,m=clamp(z*1.3/s,.8,2.4),R=tr+.9*m,a0=Math.atan2(att.cy-tw.y,att.cx-tw.x);
+ const tr=townRadius(tw)*TOWN_K,m=1,R=tr+.9,a0=g.a0??(g.a0=Math.atan2(att.cy-tw.y,att.cx-tw.x));
  const prep=g.ph==='prep',p=prep?clamp((S.tick-g.t0)/(DEV.siegePrep*TPS),0,1):1,assault=!prep&&!g.won;
  // yer seçimi (karada): bir kez hesaplanır
- if(!g.spots||g.spR!==R){g.spR=R;g.spots=[];const K=30;for(let i=0;i<K;i++){const an=a0+(i/(K-1)-.5)*4.4+(rnd()-.5)*.08,rr=R+(i%3)*.35*m+(rnd()-.5)*.2;
+ if(!g.spots||Math.abs(g.spR-R)>.4){g.spR=R;g.spots=[];const K=150;for(let i=0;i<K;i++){const ring=i%5,an=a0+(((i/5|0)+ring*.5)/(K/5-1)-.5)*4.4+(rnd()-.5)*.04,rr=R+ring*.2+(rnd()-.5)*.08;
    const x=tw.x+Math.cos(an)*rr,y=tw.y+Math.sin(an)*rr;if(ter[(y|0)*W+(x|0)])g.spots.push({x,y,an,ph:rnd()*6,k:UNIT_K[i%UNIT_K.length]})}
   g.cats=[];for(const d of[0,.55,-.55,1.1,-1.1]){const an=a0+d,rr=R+1.1*m,x=tw.x+Math.cos(an)*rr,y=tw.y+Math.sin(an)*rr;if(ter[(y|0)*W+(x|0)]&&g.cats.length<3)g.cats.push({x,y,an})}
   g.tents=[];for(const d of[.25,-.25,.8,-.8,1.3]){const an=a0+d,rr=R+2*m,x=tw.x+Math.cos(an)*rr,y=tw.y+Math.sin(an)*rr;if(ter[(y|0)*W+(x|0)])g.tents.push({x,y})}}
- const n=Math.min(g.spots.length,a?clamp(Math.round(Math.sqrt(a.troops)/2.2),8,30):8);
+ const n=Math.min(g.spots.length,a?clamp(Math.round(Math.sqrt(a.troops)*1.2),20,150):20);
  // çadırlar
  for(const t of g.tents){const[cx,cy]=w2s(t.x,t.y),al=clamp(p*2,0,1);ctx.globalAlpha=al;
   ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(cx+2,cy+z*.3,z*.65,z*.2,0,0,7);ctx.fill();
@@ -1888,10 +1913,10 @@ function drawSiege(tw,now,s){const g=tw.sg,att=S.realms[g.by];if(!att||!att.aliv
  ctx.globalAlpha=1;
  // askerler: hazırlıkta ordugâhtan çevreye yürür, saldırıda surlara yüklenir
  const ox=tw.x+Math.cos(a0)*(R+3*m),oy=tw.y+Math.sin(a0)*(R+3*m),list=[];
- for(let i=0;i<n;i++){const u=g.spots[i],q=clamp(p*1.5-i*.015,0,1),push=assault?Math.max(0,Math.sin(now/700+u.ph))*.18*m:0;
+ for(let i=0;i<n;i++){const u=g.spots[i],q=clamp(p*1.5-i*.004,0,1),push=assault?Math.max(0,Math.sin(now/700+u.ph))*.05:0;
   u.cx=ox+(u.x-ox)*q-Math.cos(u.an)*push;u.cy=oy+(u.y-oy)*q-Math.sin(u.an)*push;u.mv=q<1;list.push(u)}
  list.sort((p_,q)=>p_.cy-q.cy);
- for(const u of list){const[x,y]=w2s(u.cx,u.cy);drawSoldier(x,y,z*.9,col,Math.cos(u.an)>0?-1:1,now/(u.mv?260:assault?420:900)+u.ph,false,false,u.k)}
+ for(const u of list){const[x,y]=w2s(u.cx,u.cy);drawSoldier(x,y,zs,col,Math.cos(u.an)>0?-1:1,now/(u.mv?260:assault?420:900)+u.ph,false,false,u.k)}
  // mancınıklar: hazırlıkta iskele kurulur, saldırıda taş atar
  for(let ci=0;ci<g.cats.length;ci++){const c=g.cats[ci],[x,y]=w2s(c.x,c.y),bp=clamp(p*1.25-ci*.12,0,1),ang=c.an;
   ctx.save();ctx.translate(x,y);ctx.rotate(ang+Math.PI);ctx.globalAlpha=.35+.65*bp;
@@ -1914,7 +1939,7 @@ function drawSiege(tw,now,s){const g=tw.sg,att=S.realms[g.by];if(!att||!att.aliv
   for(let k=0;k<NA;k++){const an=a0+(k/(NA-1)-.5)*3.6,wx=tw.x+Math.cos(an)*tr*.8,wy=tw.y+Math.sin(an)*tr*.8,u=list[(k*7)%list.length],ph=((now/1500)+k*.137)%1;if(ph<.85)arrow(wx,wy-.15,u.cx,u.cy-.2,ph/.85)}
   for(let k=0;k<list.length;k++){const u=list[k];if(u.k!==1)continue;const an=u.an+(k%3-1)*.15,ph=((now/1700)+u.ph*.21)%1;if(ph<.85)arrow(u.cx,u.cy-.35,tw.x+Math.cos(an)*tr*.6,tw.y+Math.sin(an)*tr*.6,ph/.85)}
   // surlarda okçular (savunan rengi)
-  for(let k=0;k<NA;k+=2){const an=a0+(k/(NA-1)-.5)*3.6,[x,y]=w2s(tw.x+Math.cos(an)*tr*.86,tw.y+Math.sin(an)*tr*.86);drawSoldier(x,y,z*.75,dcol,Math.cos(an)>0?1:-1,now/900+k,true,false,1)}
+  for(let k=0;k<NA;k+=2){const an=a0+(k/(NA-1)-.5)*3.6,[x,y]=w2s(tw.x+Math.cos(an)*tr*.86,tw.y+Math.sin(an)*tr*.86);drawSoldier(x,y,zs,dcol,Math.cos(an)>0?1:-1,now/900+k,true,false,1)}
   // yangın dumanı
   for(let k=0;k<3;k++){const ph=(now/2600+k/3)%1,an=a0+(k-1)*.5,[x,y]=w2s(tw.x+Math.cos(an)*tr*.5,tw.y+Math.sin(an)*tr*.5);ctx.globalAlpha=(1-ph)*.35;ctx.fillStyle='#4a4038';ctx.beginPath();ctx.arc(x+ph*z*.6,y-ph*z*2.4,z*(.35+ph*.9),0,7);ctx.fill()}
   ctx.globalAlpha=1}}
