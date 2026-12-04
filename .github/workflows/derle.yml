@@ -8,6 +8,8 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -42,6 +44,16 @@ jobs:
           path: |
             mobile/android/app/build/outputs/bundle/release/*.aab
             mobile/android/app/build/outputs/apk/release/*.apk
+      # Zipsiz indirme: .aab ve .apk dosyaları doğrudan GitHub sürümüne eklenir
+      - name: Sürüm sayfası (zipsiz dosyalar)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.name }}"
+          mkdir -p yayin
+          cp mobile/android/app/build/outputs/bundle/release/*.aab "yayin/sancak-$V.aab"
+          cp mobile/android/app/build/outputs/apk/release/*.apk "yayin/sancak-$V.apk"
+          gh release create "v$V" yayin/* --title "Sancak $V" --notes "Play Console için .aab, telefona doğrudan kurmak için .apk." --target "$GITHUB_SHA" || gh release upload "v$V" yayin/* --clobber
       - name: Anahtarı temizle
         if: always()
         run: rm -f mobile/android/sancak-upload.jks mobile/android/keystore.properties

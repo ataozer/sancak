@@ -51,7 +51,7 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
 #lbList li.me{color:var(--gold2)}#lbList li span:nth-of-type(2){flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #lbList li i{width:9px;height:11px;clip-path:polygon(0 0,100% 0,100% 75%,50% 100%,0 75%);flex:none}
 #wars{padding:4px 8px;font-size:13px}#wars:empty{display:none}
-#wars div{display:flex;justify-content:space-between;gap:6px;padding:2px 0}
+#wars div{display:flex;justify-content:space-between;gap:6px;padding:2px 0;align-items:center}#wars .stop{padding:0 6px;font-size:12px;line-height:1.5}
 .in{color:var(--red)}.out{color:var(--green)}
 #topr{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:flex;gap:6px;align-items:center;padding:6px}
 #clock{font-variant-numeric:tabular-nums;min-width:44px;text-align:center;font-family:var(--serif);font-size:16px}
@@ -169,9 +169,10 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
    <li><b>Mevsimler:</b> kış dağları, bahar nehirleri, yaz çölleri zorlaştırır; sonbahar hasat getirir.</li>
    <li><b>Kuşatma:</b> kuşatılan şehrine tümen gönderirsen (tümene dokun, sonra şehre dokun) tümen şehre girmez, kuşatan orduyla meydan savaşına girer. Her düşman şehri önce kuşatılır. Ordu 20 sn ordugâh ve mancınık kurar, sonra mancınıklar taş atar, surlardan oklar yağar. Savunma çökünce şehre girilir. Sur ve kışla savunmayı güçlendirir. Savaşların üstündeki ince çubuk kimin kazandığını ülke renkleriyle gösterir.</li>
    <li><b>Ordu birleştirme:</b> savaştaki tümenine yardım için ikinci tümene dokun, sonra savaşa dokun: ordular birleşip birlikte çarpışır, savaş bitince yine ayrı tümen olur. Düşman toprağında tümenler yavaş yürür; kendi toprağına geri çağrılınca hızlanır.</li>
+   <li><b>Ordu kontrolü:</b> sol üstteki cephe satırındaki ✋ düğmesi saldırıyı ya da kuşatmayı durdurur; ordu cephede tümen olarak toplanır. Bir şehri alınca ordun şehirde durup yeni emrini bekler.</li>
    <li><b>Sınır garnizonu:</b> komşu beyliğin toprağına basılı tut → “Sınır garnizonu kur”. Askerler o sınır boyunca yayılır, yalnızca savunur: saldıran düşmanı yavaşlatır ve sınırdaki meydan savaşlarına katılır. Karşılıklı saldıran iki ordu karşılaşınca meydan savaşı başlar.</li>
    <li><b>Garnizon:</b> şehir panelinden “Garnizon ekle” ile şehre asker yerleştir. Kuşatmada bir şehir askeri üç kuşatmacıya bedeldir.</li>
-   <li><b>🏛 Mega şehir (50.000 altın):</b> geliştirmeleri %75 ucuz bir şehir. Panelinden “Sur çek” seç ve parmağınla şehrin çevresine sur çiz. Sur çok dayanıklıdır, içini korur; sura dokununca malzeme, burç okçuları, hendek, kaynar yağ ve duvar ustaları alınır.</li>
+   <li><b>🏛 Mega şehir (50.000 altın):</b> geliştirmeleri %75 ucuz bir şehir; sur çekince “Evler ekle” ile şehir surların içini dolduracak kadar büyür. Panelinden “Sur çek” seç ve parmağınla şehrin çevresine sur çiz. Sur çok dayanıklıdır, içini korur; sura dokununca malzeme, burç okçuları, hendek, kaynar yağ ve duvar ustaları alınır.</li>
    <li><b>Paralı asker:</b> altınla anında asker, ama her saniye maaş ister. Altın biterse sana döner.</li>
    <li><b>Şehirler:</b> çevredeki orman, maden, kıyı ve tarla şehre güç katar. Pazar 3'te uzmanlık seçilir. Fethedilen şehirlerin sadakati düşüktür, isyan edebilir.</li>
    <li><b>Ekonomi:</b> nüfusun vergi, her pazar seviyesi sürekli altın getirir. “Evler ekle” şehri büyütür, nüfus sınırını ve nüfus artışını yükseltir.</li>
@@ -461,13 +462,14 @@ function buildSprites(){
 // Sprite 8×8 karoluk alanı kaplar (karo başına 32 px), dünya ölçeğinde çizilir: yakınlaştıkça şehir büyür.
 const townCache=new Map(),TS=256,TP=32,TOWN_K=1.15;
 function townKey(tw){const o=tw.owner>=0?S.realms[tw.owner]:null;
- return[tw.id,tw.ruin?'r':(o?o.color.join('.'):'x'),tw.market,tw.port?1:0,tw.spec||'',tw.capital?1:0,tw.walls|0,tw.barracks|0,o?o.age:0,Math.round((tw.grow||0)*14)].join('|')}
+ return[tw.id,tw.ruin?'r':(o?o.color.join('.'):'x'),tw.market,tw.port?1:0,tw.spec||'',tw.capital?1:0,tw.walls|0,tw.barracks|0,o?o.age:0,Math.round((tw.grow||0)*14),tw.cw&&tw.mega?Math.round(tw.cw.len*10):0].join('|')}
 function townSprite(tw){
  const key=townKey(tw);let c=townCache.get(key);
  if(c){townCache.delete(key);townCache.set(key,c);return c}
- c=buildTownSprite(tw);townCache.set(key,c);while(townCache.size>90)townCache.delete(townCache.keys().next().value);return c}
+ c=buildTownSprite(tw);if(c.width>384)for(const k of[...townCache.keys()])if(k.startsWith(tw.id+'|'))townCache.delete(k);townCache.set(key,c);while(townCache.size>90)townCache.delete(townCache.keys().next().value);return c}
 // Kara maskesi: karo verisinden çift doğrusal yumuşatılmış kıyı (şehir hiçbir parçasıyla denize taşmaz)
-function townTS(tw){return(tw.grow||0)>1.05?384:256}
+function megaFar(tw){const c=tw.mega&&tw.cw;if(!c)return 0;let f=0;for(const q of c.pts)f=Math.max(f,Math.hypot(q[0]-tw.x,q[1]-tw.y));return f}
+function townTS(tw){if((tw.grow||0)<=1.05)return 256;const f=megaFar(tw);return f?clamp(2*Math.ceil((f/TOWN_K+1.2)*TP/16)*16,384,1152):384}
 function townMask(tw){
  const TS=townTS(tw);if(tw._mask&&tw._mask.ts===TS)return tw._mask;
  const a=new Float32Array(TS*TS),cv=document.createElement('canvas');cv.width=cv.height=TS;
@@ -494,7 +496,7 @@ function buildTownSprite(tw){
  // ---- sokak ağı: büyüme eksenine hizalı, düğümleri oynatılmış düzensiz ızgara (yerleşim sabit, şehir büyüdükçe dolar)
  const segs=[],plaza=8+tw.market*3+(tw.capital?4:0),gates=[];
  const run=(a,r0,r1)=>{let r=r0;for(;r<r1;r+=3)if(!land(C+Math.cos(a)*r,C+Math.sin(a)*r))break;return r};
- {const s1=24+R()*6,s2=21+R()*5,GN=TS>256?8:6,node=[];
+ {const s1=24+R()*6,s2=21+R()*5,GN=TS>384?Math.ceil(TS/42)+1:TS>256?8:6,node=[];
   for(let i=-GN;i<=GN;i++){node[i+GN]=[];for(let j=-GN;j<=GN;j++){const jp=j===0?0:(R()-.5)*7,jq=i===0?0:(R()-.5)*7,P=i*s1+jp,Q=j*s2+jq;node[i+GN][j+GN]=[C+ux*P-uy*Q,C+uy*P+ux*Q]}}
   const add=(A,B,main)=>{const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;if(Math.hypot(mx-C,my-C)>C-8||!land(A[0],A[1])||!land(B[0],B[1])||!land(mx,my))return;
    if(!main&&R()<.17)return;segs.push({x0:A[0],y0:A[1],x1:B[0],y1:B[1],w:main?4:2.6,main})};
@@ -510,12 +512,13 @@ function buildTownSprite(tw){
  const bsz=12+(tw.barracks|0)*4,barr=!ruin&&tw.barracks?spot(bsz*1.1,plaza+bsz,Math.max(plaza+bsz+6,rr*.85)):null;
  const spec=!ruin&&tw.spec?spot(16,plaza+14,Math.max(plaza+20,rr*.8)):null;
  // ---- ev parselleri: sokak kenarlarına, merkezden dışa doğru sıralı
- const lots=[];
+ const lots=[],cwP=tw.mega&&tw.cw?tw.cw.pts:null;
  for(const s of segs){const dx=s.x1-s.x0,dy=s.y1-s.y0,l=Math.hypot(dx,dy);if(l<4)continue;const ux=dx/l,uy=dy/l,ang=Math.atan2(dy,dx);
   for(let t=3;t<l-2;t+=7.6)for(const side of[-1,1])for(const row of[0,1]){const off=s.w/2+4.2+row*7.4,x=s.x0+ux*t-uy*off*side,y=s.y0+uy*t+ux*off*side,d=Math.hypot(x-C,y-C);
-   const ad=AD(x,y);if(d>C-24||(row&&ad>78*C/128))continue;let wet=false;for(let q=plaza;q<d;q+=3){if(LA(C+(x-C)*q/d,C+(y-C)*q/d)<.5){wet=true;break}}if(wet)continue;lots.push({x,y,a:ang+(R()-.5)*.1,w:5.8+R()*3.4,h:5+R()*2.2,d,ad,k:ad+R()*8+row*6})}}
+   const ad=AD(x,y);if(d>C-24||(row&&ad>78*C/128&&!cwP))continue;
+   if(cwP){const k=TOWN_K/TP,wx=tw.x+(x-C)*k,wy=tw.y+(y-C)*k;if(!inPoly(cwP,wx,wy)||!inPoly(cwP,wx+.4,wy)||!inPoly(cwP,wx-.4,wy)||!inPoly(cwP,wx,wy+.4)||!inPoly(cwP,wx,wy-.4))continue}let wet=false;for(let q=plaza;q<d;q+=3){if(LA(C+(x-C)*q/d,C+(y-C)*q/d)<.5){wet=true;break}}if(wet)continue;lots.push({x,y,a:ang+(R()-.5)*.1,w:5.8+R()*3.4,h:5+R()*2.2,d,ad,k:ad+R()*8+row*6})}}
  lots.sort((p,q)=>p.k-q.k);
- const gw=tw.grow||0,target=Math.min(TS>256?420:170,Math.round((6+gw*112+townUp(tw)*7)*(ruin?.45:1)));
+ const gw=tw.grow||0,target=Math.min(TS>384?2600:TS>256?420:170,Math.round((6+gw*112+townUp(tw)*7)*(ruin?.45:1)));
  const ROOF=[[196,78,50],[208,98,58],[176,66,46],[214,120,70],[188,88,56],[202,108,64],[170,82,58]],hs=[],cell=new Map();
  const near=(x,y)=>{const cx=Math.floor(x/8),cy=Math.floor(y/8);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const L=cell.get((cx+i)+','+(cy+j));if(L)for(const h of L)if(Math.hypot(h.x-x,h.y-y)<6.4)return true}return false};
  for(const h of lots){if(hs.length>=target)break;if(h.ad>rr-2||h.d<plaza+4)continue;const r=Math.max(h.w,h.h)*.5;
@@ -704,7 +707,7 @@ function seaDir(t){const x0=tx(t),y0=ty(t);let sx=0,sy=0,n=0;
 // şehir büyüklüğü: yükseltmeler büyüdükçe şehir görselde de büyür
 function townSize(tw){return(tw.capital?1.6:0)+tw.market*.8+(tw.port?.4:0)+(tw.spec?.8:0)+(tw.barracks|0)*.3+(tw.walls|0)*.2+((tw.owner>=0&&S.realms[tw.owner]?.age)||0)*.4+(tw.grow||0)*2.6}
 function townUp(tw){return(tw.capital?1.6:0)+tw.market*.8+(tw.port?.4:0)+(tw.spec?.8:0)+(tw.barracks|0)*.3+(tw.walls|0)*.2+((tw.owner>=0&&S.realms[tw.owner]?.age)||0)*.4}
-function townRadius(tw){return .75+Math.min(2.7,tw.grow||0)*1.75+Math.min(.9,townUp(tw)*.18)}
+function townRadius(tw){const f=megaFar(tw);return .75+Math.min(f?Math.max(2.7,(f-1)/1.75):2.7,tw.grow||0)*1.75+Math.min(.9,townUp(tw)*.18)}
 function buildFx(tw){if(S)S.floats.push({x:tw.x,y:tw.y,text:'',life:1.4,fx:'build'})}
 // şehir büyümesi: sahibinin nüfusu dolu oldukça şehir yavaşça genişler (pazar, başkent ve liman hızlandırır)
 function stepGrowth(){for(const tw of S.towns){if(tw.ruin||tw.owner<0||(tw.grow||0)>=1)continue;const r=S.realms[tw.owner];if(!r||!r.alive)continue;
@@ -716,7 +719,7 @@ function foundCost(r){return 750}
 function aiFoundGate(r){const i=r.nTowns;if(i<=1)return 750;if(i<=9)return 3000+1500*(i-2);return Math.round(15000*Math.pow(1.2,i-9))}
 // evler: şehri büyütür; ilk evler ucuz, şehir büyüdükçe pahalanır
 const HOUSE_GROW=.07;
-function houseCost(tw){const h=tw.houses|0;return mc(tw,Math.round(60+h*40+h*h*3))}
+function houseCost(tw){const h=tw.houses|0;return mc(tw,Math.min(500,Math.round(60+h*40+h*h*3)))}
 function addHouses(r,tw){const c=houseCost(tw);if(r.gold<c||tw.ruin)return false;r.gold-=c;tw.grow=(tw.grow||0)+HOUSE_GROW;tw.houses=(tw.houses|0)+1;refreshTowns();buildFx(tw);return true}
 function canFoundAt(t){if(!ter[t])return false;const x=tx(t)+.5,y=ty(t)+.5;
  for(const tw of S.towns){const d=Math.hypot(tw.x-x,tw.y-y);if(!tw.ruin&&d<9)return false;if(tw.ruin&&d<3)return false}return true}
@@ -841,6 +844,13 @@ function launchAttack(r,tgt,ratio,dir,force){
   if(tgt>=0){setWar(r.id,tgt);if(tgt===S.player?.id)toast(`⚔ ${r.name} sana saldırıyor!`,'bad',{x:tx(a.cands[0])+.5,y:ty(a.cands[0])+.5})}
  }else if(tgt>=0)setWar(r.id,tgt);
  if(!force)r.pop-=troops;else a.fromDiv=true;a.troops+=troops+r.merc;a.merc=(a.merc||0)+r.merc;r.merc=0;return a}
+// cepheyi durdur: ordu cephede tümen olarak toplanır, oyuncu yeniden emir verir
+function haltAttack(a,x,y){const r=S.realms[a.att];if(a.tgt<0){endAttack(a);return null}
+ if(x==null){if(a.sol&&a.sol.length){x=0;y=0;for(const u of a.sol){x+=u.x;y+=u.y}x/=a.sol.length;y/=a.sol.length}
+  if(x==null||owner[(y|0)*W+(x|0)]!==a.att){let best=null;for(const c of a.cands){const cx=c%W;for(const q of[cx>0?c-1:-1,cx<W-1?c+1:-1,c-W,c+W])if(q>=0&&q<N&&owner[q]===a.att){best=q;break}if(best!=null)break}
+   if(best!=null){x=tx(best)+.5;y=ty(best)+.5}else{endAttack(a);return null}}}
+ const n=Math.floor(a.troops);a.troops=0;a.merc=0;const i=S.attacks.indexOf(a);if(i>=0)S.attacks.splice(i,1);
+ if(n<1)return null;const d=makeDiv(r,x,y,n);d.f=1;return d}
 function endAttack(a){const r=S.realms[a.att],m=Math.min(a.merc||0,a.troops);
  if(r.alive){if(a.fromDiv&&r===S.player&&a.troops-m>=40)reformDiv(a,a.troops-m);else r.pop+=a.troops-m;r.merc+=m}a.troops=0;a.merc=0;const i=S.attacks.indexOf(a);if(i>=0)S.attacks.splice(i,1)}
 // ================================================================ tümenler
@@ -1003,7 +1013,8 @@ function stepAttack(a){
   if(bgOn&&bg.set&&bg.set.has(t)){const x=Math.min(bg.troops,c*.8+2);bg.troops-=x*.35;loseTroops(a,x*.6);bg.hitT=S.tick;
    if(bg.owner===S.player?.id&&S.tick-bg.warnT>300){bg.warnT=S.tick;toast(`🛡 Sınır garnizonun ${S.realms[a.att].name} saldırısını yavaşlatıyor (${fmt(bg.troops)} asker).`,'',{x:tx(t)+.5,y:ty(t)+.5})}}
   if(a.tgt>=0){const e=S.realms[a.tgt];e.pop=Math.max(0,e.pop-c*.5);setWar(a.att,a.tgt)}
-  const tgt=a.tgt;capture(t,a.att);if(!S.attacks.includes(a))return;
+  const tgt=a.tgt,wasTown=townAt[t]>=0&&tgt>=0;capture(t,a.att);if(!S.attacks.includes(a))return;
+  if(wasTown&&a.att===S.player?.id){const tw=S.towns[townAt[t]],d=haltAttack(a,tw.x,tw.y);if(d)toast(`🏰 ${tw.name} alındı. Ordun (${fmt(d.troops)}) şehirde bekliyor: yeni emir ver.`,'',tw);return}
   const x=t%W;
   for(const q of[x>0?t-1:-1,x<W-1?t+1:-1,t-W,t+W]){if(q<0||owner[q]!==tgt)continue;
    // tek karoluk boşluk kalmasın: çevresi bizim olan karo bedelsiz katılır
@@ -1057,6 +1068,8 @@ function siegeRatio(tw){const g=tw.sg;if(!g)return .5;if(g.won)return 1;const a=
 function siegeX(tw,by){return 3*(1+.2*(tw.walls|0))/((S.realms[by]?.age||0)>=2?1.3:1)}
 function stepSiege(){for(const tw of S.towns){const g=tw.sg;if(!g)continue;
  const a=S.attacks.find(q=>q.att===g.by&&q.tgt===tw.owner);
+ // ordu hâlâ şehrin önündeyse kuşatma sürer (yavaş fetihte temas seyrek olabilir)
+ if(a&&S.tick%10===0&&a.cands.some(t=>townDef[t]===tw.id+1))g.last=S.tick;
  if(tw.ruin||tw.owner<0||!a||S.tick-g.last>40){
   if(!tw.ruin&&!g.won){if(g.ph==='assault')tw.guard=Math.max(0,g.def*g.gf);
    if(tw.owner===S.player?.id)toast(`🏰 ${tw.name} kuşatmayı püskürttü!`,'',tw);else if(g.by===S.player?.id)toast(`🏰 ${tw.name} kuşatması kalktı.`,'bad',tw)}
@@ -1701,7 +1714,6 @@ function drawOverlays(now,oldA){
  if(s>=4.5)drawArmies(now,s);
  // kuşatma ordugâhları
  if(s>=3.5)for(const tw of S.towns)if(tw.sg&&!tw.ruin)drawSiege(tw,now,s);
- if(s>=1.2||S.mode==='wall')drawCW(now,s);
  // şehirler: yakında dünya ölçeğinde gelişen şehir çizimi, uzakta mühür
  const big=s>=5,D=384/TP*s*TOWN_K;
  for(const tw of S.towns){const[x,y]=w2s(tw.x,tw.y),m=big?D/2:60;if(x<-m||y<-m||x>innerWidth+m||y>innerHeight+m)continue;
@@ -1737,6 +1749,7 @@ function drawOverlays(now,oldA){
    ctx.fillStyle='#c2412c';ctx.beginPath();ctx.arc(ox,oy,6,0,7);ctx.fill();ctx.strokeStyle='#2a1208';ctx.lineWidth=1.5;ctx.stroke();label('!',ox,oy+4,11,'#fff')}
   if(s>=4.5&&!tw.ruin||s>=9){const fs=clamp(s*1.1,10,16),ly=big?y+tr+s*.7+fs:y+12+fs*.4;
    const war=hostile(tw.owner,S.player?.id??-9);label(tw.name,x,ly,fs,war?'#ffc0b2':'#fff8e6',true)}}
+ if(s>=1.2||S.mode==='wall')drawCW(now,s);
  if((S.mode==='found'||S.mode==='mega')&&S.hover>=0){const t=S.hover,[x,y]=w2s(tx(t)+.5,ty(t)+.5),ok=owner[t]===S.player.id&&canFoundAt(t);
   ctx.strokeStyle=ok?'#a5d08c':'#e26a55';ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(x,y,9*s,0,7);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.stroke()}
  // beylik adları (toprağın ekseni boyunca)
@@ -2048,7 +2061,7 @@ function updateHud(){
  $('lbList').innerHTML=show.map(r=>{const k=list.indexOf(r);return`<li class="${r===p?'me':''}" data-id="${r.id}"><span>${k+1}${k===0?' 👑':''}</span><i style="background:${css(r.color)}"></i><span>${esc(r.name)}${r!==p&&hasPact(r.id,p.id)?' ✦':''}</span><span>${(r.tiles/landTotal*100).toFixed(1)}%</span><span style="color:var(--dim)">${fmt(r.pop)}</span></li>`}).join('');
  const rows=[];
  const st=a=>`<small style="color:var(--dim)">${a.cut?'⛓ ':''}${a.sieging!=null?'🏰 ':''}moral ${Math.round(a.mor*100)}%</small>`;
- for(const a of S.attacks){if(a.att===p.id)rows.push(`<div class="out"><span>→ ${esc(realmName(a.tgt))} ${st(a)}</span><b>${fmt(a.troops)}</b></div>`);else if(a.tgt===p.id)rows.push(`<div class="in"><span>← ${esc(S.realms[a.att].name)} ${st(a)}</span><b>${fmt(a.troops)}</b></div>`)}
+ for(const a of S.attacks){if(a.att===p.id)rows.push(`<div class="out"><span>→ ${esc(realmName(a.tgt))} ${st(a)}</span><b>${fmt(a.troops)}</b><button class="stop" data-stop="${a.tgt}" title="Durdur: ordu cephede tümen olarak toplanır">✋</button></div>`);else if(a.tgt===p.id)rows.push(`<div class="in"><span>← ${esc(S.realms[a.att].name)} ${st(a)}</span><b>${fmt(a.troops)}</b></div>`)}
  for(const b of S.blocks)if(b.owner===p.id)rows.push(`<div class="out"><span>⚓ Abluka</span><b>${mmss(b.life/TPS)}</b></div>`);
  for(const f of S.fleets)if(f.owner===p.id)rows.push(`<div class="out"><span>⚓ ${esc(realmName(owner[f.T]))}</span><b>${fmt(f.troops)}</b></div>`);else if(owner[f.T]===p.id)rows.push(`<div class="in"><span>⚓ ${esc(S.realms[f.owner].name)}</span><b>${fmt(f.troops)}</b></div>`);
  $('wars').innerHTML=rows.join('');
@@ -2247,6 +2260,8 @@ $('pauseBtn').onclick=()=>{S.paused=!S.paused;$('pauseBtn').textContent=S.paused
 $('ratio').oninput=()=>{$('ratioV').textContent=$('ratio').value+'%'};
 $('foundBtn').onclick=()=>{if(S.phase!=='play')return;if(S.mode==='found'){S.mode=null;$('foundBtn').classList.remove('on');return}$('divBtn').classList.remove('on');
  if(S.player.gold<foundCost(S.player)){toast('Yetersiz altın.','bad');return}S.mode='found';S.hover=-1;$('foundBtn').classList.add('on')};
+$('wars').addEventListener('click',e=>{const b=e.target.closest('[data-stop]');if(!b||!S)return;const a=S.attacks.find(q=>q.att===S.player.id&&q.tgt===+b.dataset.stop);if(!a)return;
+ const tw=a.sieging!=null?S.towns[a.sieging]:null,d=haltAttack(a);if(d){S.selDiv=d;toast(`✋ ${tw?tw.name+' kuşatması':'Saldırı'} durduruldu: ${fmt(d.troops)} asker tümen oldu. Hedefe dokun.`,'',d)}else toast('✋ Yayılma durduruldu, askerler nüfusa döndü.')});
 $('megaBtn').onclick=()=>{if(!S||S.phase!=='play')return;if(S.mode==='wall')endWallDraw();
  if(S.mode==='mega'){S.mode=null;$('megaBtn').classList.remove('on');return}
  if(S.player.gold<MEGA_COST){toast(`🏛 Mega şehir: ${fmt(MEGA_COST)} altın gerekir (sende ${fmt(S.player.gold)}). Geliştirmeleri çok ucuz, etrafına elle sur çekebilirsin.`,'bad');return}
