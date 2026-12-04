@@ -501,7 +501,7 @@ function buildTownSprite(tw){
  const lots=[];
  for(const s of segs){const dx=s.x1-s.x0,dy=s.y1-s.y0,l=Math.hypot(dx,dy);if(l<4)continue;const ux=dx/l,uy=dy/l,ang=Math.atan2(dy,dx);
   for(let t=3;t<l-2;t+=7.6)for(const side of[-1,1])for(const row of[0,1]){const off=s.w/2+4.2+row*7.4,x=s.x0+ux*t-uy*off*side,y=s.y0+uy*t+ux*off*side,d=Math.hypot(x-C,y-C);
-   const ad=AD(x,y);if(d>C-12||(row&&ad>78*C/128))continue;let wet=false;for(let q=plaza;q<d;q+=3){if(LA(C+(x-C)*q/d,C+(y-C)*q/d)<.5){wet=true;break}}if(wet)continue;lots.push({x,y,a:ang+(R()-.5)*.1,w:5.8+R()*3.4,h:5+R()*2.2,d,ad,k:ad+R()*8+row*6})}}
+   const ad=AD(x,y);if(d>C-24||(row&&ad>78*C/128))continue;let wet=false;for(let q=plaza;q<d;q+=3){if(LA(C+(x-C)*q/d,C+(y-C)*q/d)<.5){wet=true;break}}if(wet)continue;lots.push({x,y,a:ang+(R()-.5)*.1,w:5.8+R()*3.4,h:5+R()*2.2,d,ad,k:ad+R()*8+row*6})}}
  lots.sort((p,q)=>p.k-q.k);
  const gw=tw.grow||0,target=Math.min(TS>256?420:170,Math.round((6+gw*112+townUp(tw)*7)*(ruin?.45:1)));
  const ROOF=[[196,78,50],[208,98,58],[176,66,46],[214,120,70],[188,88,56],[202,108,64],[170,82,58]],hs=[],cell=new Map();
@@ -512,10 +512,16 @@ function buildTownSprite(tw){
   h.c=age>=2&&R()<.3?[120,124,132]:mix(ROOF[(R()*ROOF.length)|0],col,.12);h.cut=R();h.ann=R()<.28?(R()<.5?-1:1):0;h.ch=R()<.35}
  // şehrin gerçek sınırı (açıya göre): surlar ve tarlalar bunu izler
  const NB=72,ext=new Float32Array(NB);
- for(const h of hs){const b=((Math.round(Math.atan2(h.y-C,h.x-C)/TAU*NB)%NB)+NB)%NB;ext[b]=Math.max(ext[b],h.d+7)}
- for(const p of occ.slice(1)){const b=((Math.round(Math.atan2(p.y-C,p.x-C)/TAU*NB)%NB)+NB)%NB;ext[b]=Math.max(ext[b],Math.hypot(p.x-C,p.y-C)+p.r+3)}
- for(let pass=0;pass<4;pass++){const e2=ext.slice();for(let b=0;b<NB;b++)ext[b]=Math.max(e2[b]*.6,(e2[(b+NB-1)%NB]+e2[b]*2+e2[(b+1)%NB])/4)}
- for(let b=0;b<NB;b++)ext[b]=clamp(Math.max(ext[b],Math.min(rr*.5,40),plaza+14),0,C-12);
+ // her yapı, kapladığı açı aralığındaki tüm dilimleri dış köşesiyle iter: sur hiçbir evin içinden geçmez
+ const pushExt=(x,y,r)=>{const d=Math.hypot(x-C,y-C),a=Math.atan2(y-C,x-C),hw=Math.atan2(r+2,Math.max(1,d))+TAU/NB*.6;
+  for(let k=Math.floor((a-hw)/TAU*NB);k<=Math.ceil((a+hw)/TAU*NB);k++){const b=((k%NB)+NB)%NB,da=Math.abs(((k/NB*TAU-a+Math.PI*3)%TAU)-Math.PI);
+   const reach=d*Math.cos(Math.min(1.4,da))+Math.sqrt(Math.max(0,(r+2)**2-(d*Math.sin(Math.min(1.4,da)))**2));if(reach>0)ext[b]=Math.max(ext[b],reach+2)}};
+ for(const h of hs)pushExt(h.x,h.y,Math.hypot(h.w,h.h)*.55+(h.ann?3:0));
+ for(const p of occ.slice(1))pushExt(p.x,p.y,p.r+2);
+ const raw=ext.slice();
+ // yalnızca dışa doğru yumuşat (iç bükeyleri doldur, asla içeri çekme)
+ for(let pass=0;pass<4;pass++){const e2=ext.slice();for(let b=0;b<NB;b++)ext[b]=Math.max(raw[b],e2[b]*.55+(e2[(b+NB-1)%NB]+e2[(b+1)%NB])*.225)}
+ for(let b=0;b<NB;b++)ext[b]=clamp(Math.max(ext[b],Math.min(rr*.5,40),plaza+14),0,C-9);
  const EX=(a)=>ext[((Math.round(a/TAU*NB)%NB)+NB)%NB];
  // 1) çevre tarlaları (surların dışında, yalnızca karada)
  if(!ruin){const nf=Math.min(40,6+(tw.res.tarla/5|0)+(tw.spec==='tarim'?12:0)+tw.market*2+Math.round((tw.grow||0)*8)),FC=[[214,178,98],[190,168,86],[168,156,80],[222,196,120],[146,150,72],[200,182,104],[176,140,82]];
@@ -599,11 +605,13 @@ function buildTownSprite(tw){
     g.fillStyle='rgba(244,236,218,.95)';g.strokeStyle='rgba(80,60,40,.8)';g.lineWidth=.6;g.fillRect(5,-.3,12,4.2);g.strokeRect(5,-.3,12,4.2);g.restore()}}}
  // 12) surlar: şehrin sınırını izler, kıyıya gelince burçla biter, yolların geçtiği yerde kapı
  if(lv){const P=[],ok=[],gate=new Uint8Array(NB);
-  for(let b=0;b<NB;b++){const a=b/NB*TAU,r=ext[b]+(lv===1?3:5);P.push([C+Math.cos(a)*r,C+Math.sin(a)*r]);ok.push(LA(P[b][0],P[b][1])>.5)}
+  for(let b=0;b<NB;b++){const a=b/NB*TAU,r=ext[b]+(lv===1?2.5:4);P.push([C+Math.cos(a)*r,C+Math.sin(a)*r]);ok.push(LA(P[b][0],P[b][1])>.62)}
+  // iki nokta arası suya değiyorsa sur orada kesilir (denizin üstünden devam etmez)
+  const segOk=new Uint8Array(NB);for(let b=0;b<NB;b++){const q=P[(b+NB-1)%NB],r=P[b];let w=1;for(let k=1;k<4;k++){if(LA(q[0]+(r[0]-q[0])*k/4,q[1]+(r[1]-q[1])*k/4)<.62){w=0;break}}segOk[b]=w}
   for(const gt of gates){const b=((Math.round(gt.a/TAU*NB)%NB)+NB)%NB;if(gt.L>ext[b])gate[b]=1}
   const runs=[];{let s0=-1;for(let b=0;b<NB;b++)if(!ok[b]||gate[b]){s0=b;break}
-   if(s0<0)runs.push({pts:[...P,P[0]],closed:true});
-   else{let cur=null;for(let k=1;k<=NB;k++){const b=(s0+k)%NB;if(ok[b]&&!gate[b]){if(!cur){cur={pts:[],b0:b}}cur.pts.push(P[b])}else if(cur){cur.b1=b;runs.push(cur);cur=null}}if(cur)runs.push(cur)}}
+   if(s0<0){if(segOk.every(v=>v))runs.push({pts:[...P,P[0]],closed:true});else{const st=segOk.indexOf(0);let cur={pts:[]};for(let k=0;k<NB;k++){const b=(st+k)%NB;if(k&&!segOk[b]){runs.push(cur);cur={pts:[]}}cur.pts.push(P[b])}runs.push(cur)}}
+   else{let cur=null;for(let k=1;k<=NB;k++){const b=(s0+k)%NB;if(ok[b]&&!gate[b]){if(cur&&!segOk[b]){runs.push(cur);cur=null}if(!cur){cur={pts:[],b0:b}}cur.pts.push(P[b])}else if(cur){cur.b1=b;runs.push(cur);cur=null}}if(cur)runs.push(cur)}}
   const stroke=(pts,w,c,dash)=>{g.strokeStyle=c;g.lineWidth=w;if(dash)g.setLineDash(dash);g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();g.setLineDash([])};
   const tower=(x,y,tr)=>{g.save();g.translate(x,y);g.rotate(ax);g.fillStyle='rgba(30,26,20,.4)';g.fillRect(-tr+1.8,-tr+2.2,tr*2,tr*2);
    g.fillStyle='#b9b5aa';g.strokeStyle='#3c3a34';g.lineWidth=1.2;g.fillRect(-tr,-tr,tr*2,tr*2);g.strokeRect(-tr,-tr,tr*2,tr*2);
