@@ -161,7 +161,7 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
    <li><b>İkmal:</b> şehirlerinden uzak ya da bağlantısı kesilmiş ordular erir. Düşmanı ikiye bölersen kopan cep yarı savunmayla kalır.</li>
    <li><b>Moral:</b> kazandıkça yükselir, şehir ve toprak kaybettikçe düşer. Moral çökerse ordu bozguna uğrar.</li>
    <li><b>Mevsimler:</b> kış dağları, bahar nehirleri, yaz çölleri zorlaştırır; sonbahar hasat getirir.</li>
-   <li><b>Sur ve kuşatma:</b> ahşap çit → taş sur → burçlu kale. Surlu şehrin çevresi kuşatma bitmeden alınamaz. Kışla savunmayı ve sadakati artırır. Her yükseltme şehrin görünümünde belirir.</li>
+   <li><b>Kuşatma:</b> her düşman şehri önce kuşatılır. Ordu 20 sn ordugâh ve mancınık kurar, sonra mancınıklar taş atar, surlardan oklar yağar. Savunma çökünce şehre girilir. Sur ve kışla savunmayı güçlendirir. Savaşların üstündeki ince çubuk kimin kazandığını ülke renkleriyle gösterir.</li>
    <li><b>Paralı asker:</b> altınla anında asker, ama her saniye maaş ister. Altın biterse sana döner.</li>
    <li><b>Şehirler:</b> çevredeki orman, maden, kıyı ve tarla şehre güç katar. Pazar 3'te uzmanlık seçilir. Fethedilen şehirlerin sadakati düşüktür, isyan edebilir.</li>
    <li><b>Ekonomi:</b> nüfusun vergi, her pazar seviyesi sürekli altın getirir. “Evler ekle” şehri büyütür, nüfus sınırını ve nüfus artışını yükseltir.</li>
@@ -222,12 +222,13 @@ const DIFF={
  hard:  {minFill:.42,expRatio:.36,warThresh:1.12,aggr:.62,warRatio:.42,playerBias:1.35,think:10}
 };
 // ---- geliştirici modu ayarları (menüdeki "Geliştirici modu" panelinden değişir, cihazda saklanır)
-const DEV_DEF={plPop:1.15,aiPop:1,aiAggr:1,aiExpand:1,aiSpeed:1,plGold:1,tax:.15,market:.5,housePop:4,houseCap:250,startGold:350,startPop:2500,aiStart:2500,grace:180,aiVsPl:.85};
+const DEV_DEF={plPop:1.15,aiPop:1,aiAggr:1,aiExpand:1,aiSpeed:1,plGold:1,tax:.15,market:.5,housePop:4,houseCap:250,startGold:350,startPop:2500,aiStart:2500,grace:180,aiVsPl:.85,conq:1,battle:1,siegePrep:20};
 const DEV_INFO=[
  ['plPop','Oyuncu nüfus artışı',.5,3,.05,'×'],['aiPop','Bot nüfus artışı',.3,3,.05,'×'],
  ['aiAggr','Bot saldırganlığı',0,3,.05,'×'],['aiVsPl','Botların sana yönelmesi',0,3,.05,'×'],['grace','Başlangıç barışı (sn, botlar sana saldırmaz)',0,600,15,''],['aiExpand','Bot genişleme hızı',.2,3,.05,'×'],['aiSpeed','Bot karar hızı',.3,3,.05,'×'],
  ['plGold','Oyuncu altın geliri',.5,4,.05,'×'],['tax','Vergi (1.000 nüfus başına altın/sn)',0,1,.01,''],
  ['market','Pazar geliri (seviye başına altın/sn)',0,3,.05,''],['housePop','Ev başına nüfus artışı (%)',0,15,.5,'%'],['houseCap','Ev başına nüfus sınırı',0,1000,25,''],
+ ['conq','Fetih hızı',.05,3,.05,'×'],['battle','Tümen savaşı hızı',.2,4,.05,'×'],['siegePrep','Kuşatma hazırlığı (sn)',5,60,1,''],
  ['startGold','Başlangıç altını',0,5000,50,''],['startPop','Oyuncu başlangıç nüfusu',500,10000,100,''],['aiStart','Bot başlangıç nüfusu',500,10000,100,'']];
 let DEV=Object.assign({},DEV_DEF);try{Object.assign(DEV,JSON.parse(localStorage.getItem('sancak.dev')||'{}'))}catch(e){}
 function saveDev(){try{localStorage.setItem('sancak.dev',JSON.stringify(DEV))}catch(e){}}
@@ -688,7 +689,7 @@ function buildFx(tw){if(S)S.floats.push({x:tw.x,y:tw.y,text:'',life:1.4,fx:'buil
 // şehir büyümesi: sahibinin nüfusu dolu oldukça şehir yavaşça genişler (pazar, başkent ve liman hızlandırır)
 function stepGrowth(){for(const tw of S.towns){if(tw.ruin||tw.owner<0||(tw.grow||0)>=1)continue;const r=S.realms[tw.owner];if(!r||!r.alive)continue;
  tw.grow=Math.min(1,(tw.grow||0)+(.0007+tw.market*.0005+(tw.capital?.0006:0)+(tw.port?.0003:0))*(.5+clamp(r.pop/Math.max(1,maxPop(r)),0,1)))}}
-function restoreTown(r,tw){tw.ruin=false;tw.active=0;tw.siege=0;tw.loy=tw.orig===r.id?80:30;refreshTowns()}
+function restoreTown(r,tw){tw.ruin=false;tw.active=0;tw.sg=null;tw.loy=tw.orig===r.id?80:30;refreshTowns()}
 function workingTowns(r){return S.towns.filter(tw=>tw.owner===r.id&&!tw.ruin)}
 function foundCost(r){return 750}
 // yapay zekâ yeni şehir için yine de birikim bekler (bedel herkese sabit 750)
@@ -709,7 +710,7 @@ function capture(t,id){
  if(p>=0){const pr=S.realms[p];pr.tiles--;pr.cap-=cap[t];pr.lost++}
  owner[t]=id;const nr=S.realms[id];nr.tiles++;nr.cap+=cap[t];ownDirty=true;
  const ti=townAt[t];
- if(ti>=0){const tw=S.towns[ti];if(tw.owner!==id){const was=!tw.ruin;tw.ruin=true;tw.guard=0;tw.grow=(tw.grow||0)*.6;tw.owner=id;tw.active=0;tw.walls=false;tw.siege=0;refreshTowns();
+ if(ti>=0){const tw=S.towns[ti];if(tw.owner!==id){const was=!tw.ruin;tw.ruin=true;tw.guard=0;tw.sg=null;tw.grow=(tw.grow||0)*.6;tw.owner=id;tw.active=0;tw.walls=false;tw.siege=0;refreshTowns();
    if(was&&p>=0){
     for(const a of S.attacks){if(a.att===p)a.mor-=.2;else if(a.att===id)a.mor=Math.min(1.5,a.mor+.12)}
     if(p===S.player?.id)toast(`${tw.name} düştü! ${nr.name} şehri yağmaladı.`,'bad',tw);
@@ -885,7 +886,7 @@ function stepDivs(){
   {const dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy);if(L>1.1){const st=Math.min(.08,(L-1.1)/2);for(const[U,sg]of[[A,1],[B,-1]]){const nx=U.x+dx/L*st*sg,ny=U.y+dy/L*st*sg;if(ter[(ny|0)*W+(nx|0)]){U.x=nx;U.y=ny}}}}
   const ta=owner[(A.y|0)*W+(A.x|0)],tb=owner[(B.y|0)*W+(B.x|0)];
   const pa=A.troops*(ta===A.owner?1.15:1)*(.9+.2*rnd()),pb=B.troops*(tb===B.owner?1.15:1)*(.9+.2*rnd());
-  const base=Math.max(2,Math.min(A.troops,B.troops)*.006);
+  const base=Math.max(.6,Math.min(A.troops,B.troops)*.0015)*DEV.battle;
   A.troops-=base*pb/Math.max(1,pa);B.troops-=base*pa/Math.max(1,pb);A.hitT=B.hitT=S.tick;
   const done=(W_,L_)=>{L_.troops=0;W_.st=W_.pst==='attack'||W_.pst==='move'||W_.pst==='guard'?'march':'idle';W_.foe=null;
    if(W_.owner===S.player?.id)toast(`🏆 Tümenin savaşı kazandı! ${fmt(W_.troops)} asker kaldı.`);else if(L_.owner===S.player?.id)toast(`☠ Tümenin yok edildi.`,'bad')};
@@ -929,21 +930,16 @@ function stepAttack(a){
  if((S.tick+a.att)%10===0)frontSupply(a);
  const naval=S.tick-a.seaT<900;
  let attr=a.cut?(naval?.0015:.005):a.sd>40?Math.min(.0015,.00003*(a.sd-40)):0;
- if(a.sieging!=null)attr+=.002;
  loseTroops(a,a.troops*attr);
  a.peak=Math.max(a.peak||0,a.troops);
  a.mor+=(1-a.mor)*.001;if(a.cut&&!naval)a.mor-=.004;
  if(a.tgt>=0&&a.troops<a.peak*.45)a.mor-=.006*(1-a.troops/(a.peak*.45)+.4); // ağır kayıp moral bozar
  if(a.mor<.3){rout(a);return}
- a.sieging=null;
- let n=Math.min(36,1+Math.floor(Math.sqrt(a.troops)/5.5)),got=0;
+ // fetih hızı: eskisinin onda biri (Geliştirici modundan ayarlanır)
+ a.acc=(a.acc||0)+Math.min(36,1+Math.sqrt(a.troops)/5.5)*.1*DEV.conq;let n=Math.floor(a.acc),got=0;a.acc-=n;if(n>0)a.sieging=null;
  while(n-->0){
   const t=pickCand(a);if(t<0){endAttack(a);return}
-  const wt=a.tgt>=0?wallTown(t,a.tgt):null;
-  if(wt&&wt.siege<siegeNeed(a.att,wt)){ // surlar: kuşatma sürer, karo alınamaz
-   if(wt.siege===0&&S.tick-wt.siegeT>50){if(wt.owner===S.player?.id)toast(`🏰 ${wt.name} kuşatılıyor! Surlar ${mmss(siegeNeed(a.att,wt)/TPS)} dayanır.`,'bad',wt);else if(a.att===S.player?.id)toast(`🏰 ${wt.name} surlarına kuşatma başladı.`)}
-   wt.siegeT=S.tick;wt.siegeBy=a.att;a.sieging=wt.id;a.cands.push(t);continue}
-  if(a.tgt>=0&&guardFight(a,t)){a.cands.push(t);if(a.troops<20){endAttack(a);return}continue}
+  if(a.tgt>=0&&siegeBlock(a,t)){a.cands.push(t);continue}
   const c=tileCost(a.att,a.tgt,t)/Math.max(.35,a.mor);
   if(a.troops<c){a.cands.push(t);if(a.att===S.player?.id&&a.tgt>=0)toast(`${realmName(a.tgt)} cephesinde askerlerin tükendi. Tekrar dokun, takviye gönder.`);endAttack(a);return}
   loseTroops(a,c);got++;
@@ -956,18 +952,40 @@ function stepAttack(a){
    if(inCorr(a,q))a.cands.push(q)}
  }
  a.mor=Math.min(1.5,a.mor+Math.min(.0015,got*.0005));
- if(a.sieging!=null)a.mor-=.003; // kuşatma yıpratır
+ if(a.sieging!=null)a.mor=Math.max(.6,a.mor-.0004); // kuşatma yıpratır ama tek başına bozguna uğratmaz
 }
 function fillHole(q,att,tgt){if(townAt[q]>=0||townDef[q]||owner[q]===att)return false;const x=q%W;
  for(const n of[x>0?q-1:-1,x<W-1?q+1:-1,q-W,q+W]){if(n<0||n>=N)continue;if(ter[n]&&owner[n]!==att)return false}
  capture(q,att);return true}
 // karşılıklı cepheler: iki beylik birbirine aynı anda saldırıyorsa ordular sınırda çarpışır
 function stepClash(){if(S.tick%2)return;for(const a of S.attacks){if(a.tgt<0||a.att>a.tgt)continue;const b=S.attacks.find(q=>q.att===a.tgt&&q.tgt===a.att);if(!b)continue;
- const x=Math.max(2,Math.min(a.troops,b.troops)*.006);loseTroops(a,x*(b.troops/Math.max(1,a.troops))**.3);loseTroops(b,x*(a.troops/Math.max(1,b.troops))**.3);a.clash=b.clash=S.tick}}
-function stepSiege(){for(const tw of S.towns){if(!tw.walls||tw.ruin)continue;
- if(S.tick-tw.siegeT<=3){const was=tw.siege<siegeNeed(tw.siegeBy,tw);tw.siege++;
-  if(was&&tw.siege>=siegeNeed(tw.siegeBy,tw)){if(tw.owner===S.player?.id)toast(`🏰 ${tw.name} surları yıkıldı!`,'bad',tw);else if(tw.siegeBy===S.player?.id)toast(`🏰 ${tw.name} surlarında gedik açıldı! Saldırı sürüyor.`)}}
- else if(tw.siege>0)tw.siege=Math.max(0,tw.siege-.5)}}
+ const x=Math.max(.6,Math.min(a.troops,b.troops)*.0015)*DEV.battle;loseTroops(a,x*(b.troops/Math.max(1,a.troops))**.3);loseTroops(b,x*(a.troops/Math.max(1,b.troops))**.3);a.clash=b.clash=S.tick}}
+// ---- kuşatma: her düşman şehri önce kuşatılır. Hazırlık (ordugâh, mancınık), sonra surlardan ok, mancınıktan taş.
+function townGarrison(tw){const e=S.realms[tw.owner];return(250+e.pop*.04)*(1+.5*(tw.walls|0))*(1+.25*(tw.barracks|0))*(tw.capital?1.5:1)*(tw.spec==='garnizon'?1.5:1)}
+function siegeBlock(a,t){const td=townDef[t];if(!td)return false;const tw=S.towns[td-1];if(tw.ruin||tw.owner!==a.tgt)return false;
+ const g=tw.sg;if(g&&g.by===a.att){if(g.won)return false;g.last=S.tick;a.sieging=tw.id;return true}
+ if(g&&S.tick-g.last<40)return true; // başka bir ordu kuşatıyor
+ tw.sg={by:a.att,t0:S.tick,ph:'prep',def:0,def0:0,won:false,last:S.tick,gf:0};a.sieging=tw.id;
+ if(tw.owner===S.player?.id)toast(`🏰 ${S.realms[a.att].name} ${tw.name} önünde ordugâh kuruyor! Kuşatma ${DEV.siegePrep|0} sn sonra başlar.`,'bad',tw);
+ else if(a.att===S.player?.id)toast(`🏰 ${tw.name} kuşatılıyor: ordugâh ve mancınıklar kuruluyor (${DEV.siegePrep|0} sn).`,'',tw);
+ return true}
+function siegeRatio(tw){const g=tw.sg;if(!g)return .5;if(g.won)return 1;const a=S.attacks.find(q=>q.att===g.by&&q.tgt===tw.owner);if(!a)return 0;
+ const Wl=tw.walls|0,A=Math.max(1,a.troops),D=Math.max(1,g.ph==='prep'?townGarrison(tw)+(tw.guard||0):g.def);
+ const tD=D/(A*.0016*((S.realms[g.by]?.age||0)>=2?1.5:1)/(1+.25*Wl)),tA=A/(D*.0006*(1+.15*Wl));return tA/(tA+tD)}
+function stepSiege(){for(const tw of S.towns){const g=tw.sg;if(!g)continue;
+ const a=S.attacks.find(q=>q.att===g.by&&q.tgt===tw.owner);
+ if(tw.ruin||tw.owner<0||!a||S.tick-g.last>40){
+  if(!tw.ruin&&!g.won){if(g.ph==='assault')tw.guard=Math.max(0,g.def*g.gf);
+   if(tw.owner===S.player?.id)toast(`🏰 ${tw.name} kuşatmayı püskürttü!`,'',tw);else if(g.by===S.player?.id)toast(`🏰 ${tw.name} kuşatması kalktı.`,'bad',tw)}
+  tw.sg=null;continue}
+ if(g.won)continue;
+ if(g.ph==='prep'){if(S.tick-g.t0>=DEV.siegePrep*TPS){g.ph='assault';g.ta=S.tick;const gar=townGarrison(tw);g.def=g.def0=gar+(tw.guard||0);g.gf=(tw.guard||0)/g.def0;tw.guard=0;
+   if(tw.owner===S.player?.id)toast(`🏹 ${tw.name} kuşatması başladı! Surlardan oklar yağıyor.`,'bad',tw);else if(g.by===S.player?.id)toast(`🪨 ${tw.name} kuşatması başladı: mancınıklar ateşte!`,'',tw)}continue}
+ const e=S.realms[tw.owner],Wl=tw.walls|0,age=S.realms[g.by].age||0;
+ const dD=Math.max(1.2,a.troops*.0016)*(age>=2?1.5:1)/(1+.25*Wl),dA=Math.max(1,g.def*.0006)*(1+.15*Wl);
+ g.def-=dD;loseTroops(a,dA);e.pop=Math.max(0,e.pop-dD*.3);
+ if(g.def<=0){g.def=0;g.won=true;if(tw.owner===S.player?.id)toast(`🏰 ${tw.name} düşmek üzere: savunma çöktü!`,'bad',tw);else if(g.by===S.player?.id)toast(`🏰 ${tw.name} savunması çöktü! Şehre giriliyor.`,'',tw)}
+ if(a.troops<30)endAttack(a)}}
 
 // ================================================================ filo
 function coastal(t){const x=tx(t),y=ty(t);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const xx=x+i,yy=y+j;if(xx>=0&&yy>=0&&xx<W&&yy<H&&!ter[yy*W+xx])return true}return false}
@@ -1480,7 +1498,7 @@ function drawOverlays(now,oldA){
  // sınırdaki askerler (yakın görünüm)
  if(s>=4.5)drawArmies(now,s);
  // kuşatma ordugâhları
- if(s>=3.5)for(const tw of S.towns)if(tw.walls&&!tw.ruin&&S.tick-tw.siegeT<30)drawSiegeCamp(tw,now,s);
+ if(s>=3.5)for(const tw of S.towns)if(tw.sg&&!tw.ruin)drawSiege(tw,now,s);
  // şehirler: yakında dünya ölçeğinde gelişen şehir çizimi, uzakta mühür
  const big=s>=5,D=384/TP*s*TOWN_K;
  for(const tw of S.towns){const[x,y]=w2s(tw.x,tw.y),m=big?D/2:60;if(x<-m||y<-m||x>innerWidth+m||y>innerHeight+m)continue;
@@ -1507,10 +1525,10 @@ function drawOverlays(now,oldA){
    ctx.fillStyle=fight?'rgba(140,30,20,.9)':'rgba(24,16,8,.82)';ctx.strokeStyle=css(S.realms[tw.owner].color);ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(x-w/2,gy-9*k,w,18*k,9*k);ctx.fill();ctx.stroke();
    ctx.fillStyle='#fff3d6';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t_,x,gy+.5);ctx.textBaseline='alphabetic'}
   // kuşatma halkası
-  if(tw.walls&&!tw.ruin&&tw.siege>0&&S.tick-tw.siegeT<30){const R=big?tr+s*1.15:9+s*.6,pr=Math.min(1,tw.siege/siegeNeed(tw.siegeBy,tw));
-   ctx.strokeStyle='rgba(20,10,4,.55)';ctx.lineWidth=big?4:5;ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.stroke();
-   ctx.strokeStyle='#e26a55';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,R,-Math.PI/2,-Math.PI/2+pr*Math.PI*2);ctx.stroke();
-   label(pr>=1?'Gedik!':'Kuşatma',x,y-R-5,11,'#ffc0b2')}
+  if(tw.sg&&!tw.ruin){const g=tw.sg,att=S.realms[g.by];if(att){const R=big?tr+clamp(z_ksz(s)*2.6,s*1.6,s*4.5):9+s*.6,bw=big?clamp(tr*1.6,60,150):46,by=Math.max(70,y-R-12);
+   thinBar(x,by,bw,siegeRatio(tw),att.color,S.realms[tw.owner].color);
+   const txt=g.won?'⚑ Gedik açıldı':g.ph==='prep'?`⛺ Kuşatma hazırlığı ${Math.max(0,Math.ceil(DEV.siegePrep-(S.tick-g.t0)/TPS))} sn`:`🏹 Kuşatma · ${fmt(g.def)}`;
+   if(s>=2.5)label(txt,x,by-6,11,g.ph==='prep'?'#ffe2a8':'#ffc0b2')}}
   // huzursuz şehir
   if(!tw.ruin&&!tw.capital&&tw.loy<30&&tw.owner===S.player?.id){const off=big?tr*.8:8,ox=x+off,oy=y-off;
    ctx.fillStyle='#c2412c';ctx.beginPath();ctx.arc(ox,oy,6,0,7);ctx.fill();ctx.strokeStyle='#2a1208';ctx.lineWidth=1.5;ctx.stroke();label('!',ox,oy+4,11,'#fff')}
@@ -1619,23 +1637,24 @@ function drawRider(x,y,z,col,f,ph,lw){
 // tümen savaşı: iki ordu karşılıklı saf tutar; önde piyade, kanatlarda atlı, arkada okçular
 function drawClash(A,B,now,z){
  const m=clamp(z*1.7/cam.s,.9,3),mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,px=-uy,py=ux;
- const side=(D,sg)=>{const n=clamp(Math.round(Math.sqrt(D.troops)/3),4,16);if(!D.bsol||D.bsol.length!==n){D.bsol=[];for(let i=0;i<n;i++){const back=i>=Math.ceil(n*.62),flank=!back&&(i%5===4);
-    D.bsol.push({k:back?1:flank?2:0,back,lat:back?((i-Math.ceil(n*.62))/(Math.max(1,n-Math.ceil(n*.62)-1))-.5)*1.3:((i/Math.max(1,Math.ceil(n*.62)-1))-.5)*1.7,ph:rnd()*6})}}
-  const out=[];for(const u of D.bsol){const dep=u.back?.95:.32+(u.k===2?.1:0),lunge=u.back?0:Math.max(0,Math.sin(now/260+u.ph))*.14;
+ const side=(D,sg)=>{const n=clamp(Math.round(Math.sqrt(D.troops)/2),8,32);if(!D.bsol||D.bsol.length!==n){D.bsol=[];const nf=Math.ceil(n*.45),nm=Math.ceil(n*.25),spread=1.5*Math.sqrt(n/12);
+    for(let i=0;i<n;i++){const rank=i<nf?0:i<nf+nm?1:2,j=rank===0?i:rank===1?i-nf:i-nf-nm,cnt=rank===0?nf:rank===1?nm:n-nf-nm,flank=rank===0&&(j===0||j===cnt-1);
+     D.bsol.push({k:rank===2?1:flank?2:0,back:rank===2,rank,lat:((j+(rank===1?.5:0))/Math.max(1,cnt-1)-.5)*spread*(rank===2?.85:1),ph:rnd()*6})}}
+  const out=[];for(const u of D.bsol){const dep=[.32,.62,1][u.rank]+(u.k===2?.08:0),lunge=u.rank===0?Math.max(0,Math.sin(now/560+u.ph))*.13:0;
    u.x=mx+(-sg*ux*(dep-lunge)+px*u.lat+Math.sin(u.ph*7)*.06)*m;u.y=my+(-sg*uy*(dep-lunge)+py*u.lat+Math.cos(u.ph*5)*.06)*m;u.f=(sg*ux>=0?1:-1);out.push(u)}return out};
  const a=side(A,1),b=side(B,-1),ca=S.realms[A.owner].color,cb=S.realms[B.owner].color,all=[];
  for(const u of a)all.push([u,ca]);for(const u of b)all.push([u,cb]);all.sort((p,q)=>p[0].y-q[0].y);
- for(const[u,c]of all){const[x,y]=w2s(u.x,u.y);drawSoldier(x,y,z,c,u.f,now/(u.back?380:150)+u.ph,false,false,u.k)}
+ for(const[u,c]of all){const[x,y]=w2s(u.x,u.y);drawSoldier(x,y,z,c,u.f,now/(u.back?700:320)+u.ph,false,false,u.k)}
  drawVolley(a.filter(u=>u.back),b,now,z);drawVolley(b.filter(u=>u.back),a,now,z);
- const[sx,sy]=w2s(mx,my);for(let k=0;k<6;k++){const ph=(now/650+k/6)%1;ctx.globalAlpha=(1-ph)*.45;ctx.fillStyle=k%2?'#e0d2b4':'#cbb894';ctx.beginPath();ctx.arc(sx+Math.sin(k*2.1+now/900)*z*1.1,sy-z*.25+Math.cos(k*1.7)*z*.4,z*(.2+ph*.65),0,7);ctx.fill()}
+ const[sx,sy]=w2s(mx,my);for(let k=0;k<6;k++){const ph=(now/1300+k/6)%1;ctx.globalAlpha=(1-ph)*.45;ctx.fillStyle=k%2?'#e0d2b4':'#cbb894';ctx.beginPath();ctx.arc(sx+Math.sin(k*2.1+now/900)*z*1.1,sy-z*.25+Math.cos(k*1.7)*z*.4,z*(.2+ph*.65),0,7);ctx.fill()}
  // kılıç şimşekleri
- for(let k=0;k<3;k++){const ph=(now/330+k*.33)%1;if(ph>.25)continue;const q=Math.sin(k*3.3+Math.floor(now/330))*.8;const[fx,fy]=w2s(mx+px*q,my+py*q);
+ for(let k=0;k<3;k++){const ph=(now/620+k*.33)%1;if(ph>.25)continue;const q=Math.sin(k*3.3+Math.floor(now/620))*.8*m;const[fx,fy]=w2s(mx+px*q,my+py*q);
   ctx.globalAlpha=1-ph*4;ctx.strokeStyle='#fff6d0';ctx.lineWidth=1.5;ctx.beginPath();for(let r=0;r<4;r++){const an=r*Math.PI/4+k;ctx.moveTo(fx+Math.cos(an)*z*.15,fy-z*.6+Math.sin(an)*z*.15);ctx.lineTo(fx+Math.cos(an)*z*.4,fy-z*.6+Math.sin(an)*z*.4)}ctx.stroke()}
  ctx.globalAlpha=1}
 // ok yağmuru: okçular karşı tarafa yay çizerek ok atar
 function drawVolley(A,B,now,z,s){if(!A.length||!B.length)return;
  ctx.strokeStyle='rgba(40,28,16,.9)';ctx.lineWidth=Math.max(1,z*.06);ctx.lineCap='round';
- const shoot=(P,Q)=>{for(let i=0;i<P.length;i++){const u=P[i];if(u.k!==1)continue;const v=Q[(i*3+1)%Q.length],ph=((now/1100)+u.ph*.37)%1;if(ph>.85)continue;const t=ph/.85;
+ const shoot=(P,Q)=>{for(let i=0;i<P.length;i++){const u=P[i];if(u.k!==1)continue;const v=Q[(i*3+1)%Q.length],ph=((now/1800)+u.ph*.37)%1;if(ph>.85)continue;const t=ph/.85;
    const x0=u.x+u.f*.2,y0=u.y-.35,x1=v.x,y1=v.y-.2,h=Math.max(.6,Math.hypot(x1-x0,y1-y0)*.35);
    const x=x0+(x1-x0)*t,y=y0+(y1-y0)*t-h*4*t*(1-t),dx=(x1-x0),dy=(y1-y0)-h*4*(1-2*t),L=Math.hypot(dx,dy)||1;
    const[sx,sy]=w2s(x,y),al=z*.55;ctx.beginPath();ctx.moveTo(sx-dx/L*al,sy-dy/L*al);ctx.lineTo(sx,sy);ctx.stroke()}};
@@ -1654,6 +1673,8 @@ function drawDivs(now,s){if(!S.divs.length)return;const plq=[];
    }
   plq.push([d,x,y,col,foe])}
  for(const[d,x0,y,col,foe]of plq){let x=x0;
+  if(foe&&d.id<foe.id){const[mx,my]=w2s((d.x+foe.x)/2,(d.y+foe.y)/2),k2=clamp(s/6,.85,1.25),ta=owner[(d.y|0)*W+(d.x|0)]===d.owner?1.15:1,tb=owner[(foe.y|0)*W+(foe.x|0)]===foe.owner?1.15:1,ra=d.troops*ta/(d.troops*ta+foe.troops*tb||1);
+   thinBar(mx,my-(s>=4.5?z*2.4:0)-34*k2,clamp(z*4,60,140),ra,col,S.realms[foe.owner].color)}
   const k=clamp(s/6,.85,1.25),bw=46*k,bh=20*k;let py=y-(s>=4.5?z*1.5:0)-bh;
   if(foe){const sd=d.x<=foe.x?-1:1;x+=sd*Math.max(bw*.62,s>=4.5?z*1.6:0);py=Math.min(py,y-z*2.4-bh)}
   if(S.selDiv===d){ctx.strokeStyle='#ffe7a8';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,(16+3*Math.sin(now/180))*k,0,7);ctx.stroke()}
@@ -1663,29 +1684,61 @@ function drawDivs(now,s){if(!S.divs.length)return;const plq=[];
   ctx.font=`700 ${12*k|0}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='rgba(20,12,4,.8)';ctx.lineWidth=3;
   const tx_=(d.st==='battle'?'⚔ ':'')+fmt(d.troops);ctx.strokeText(tx_,x,py+bh/2+.5);ctx.fillText(tx_,x,py+bh/2+.5);ctx.textBaseline='alphabetic'}}
 // ---- kuşatma ordugâhı: çadırlar, mancınık ve uçan taşlar
-function drawSiegeCamp(tw,now,s){const att=S.realms[tw.siegeBy];if(!att||!att.alive)return;
- const tr=townRadius(tw)*TOWN_K,R=tr+2.6,a0=Math.atan2(att.cy-tw.y,att.cx-tw.x);
- if(tw.campA==null||S.tick-(tw.campT||-99)>40){tw.campA=null;tw.campT=S.tick; // ordugâh karada kurulur
-  for(const d of[0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6,2.2,-2.2,3]){const a=a0+d,x=Math.floor(tw.x+Math.cos(a)*R),y=Math.floor(tw.y+Math.sin(a)*R);if(x>=0&&y>=0&&x<W&&y<H&&ter[y*W+x]){tw.campA=a;break}}}
- if(tw.campA==null)return;
- const ang=tw.campA,[x,y]=w2s(tw.x+Math.cos(ang)*R,tw.y+Math.sin(ang)*R),z=clamp(s*1.1,7,26),col=att.color;
- const px=-Math.sin(ang),py=Math.cos(ang);
- for(let k=-1;k<=1;k++){const cx=x+px*k*z*1.7+Math.cos(ang)*z*1.1,cy=y+py*k*z*1.7+Math.sin(ang)*z*1.1;
+// ince güç çubuğu: kazanma olasılığı yüksek olanın rengi çubukta üstün gelir
+function z_ksz(s){return clamp(s*1.1,7,26)}
+function thinBar(x,y,w,r,ca,cb){r=clamp(r,0,1);ctx.fillStyle='rgba(12,8,4,.75)';ctx.fillRect(x-w/2-1,y-2.5,w+2,5);
+ ctx.fillStyle=css(ca);ctx.fillRect(x-w/2,y-1.5,w*r,3);ctx.fillStyle=css(cb);ctx.fillRect(x-w/2+w*r,y-1.5,w*(1-r),3);
+ ctx.fillStyle='#fff6dc';ctx.fillRect(x-w/2+w*r-.75,y-3,1.5,6)}
+// kuşatma sahnesi: hazırlıkta ordu şehrin çevresine yayılır, çadır ve mancınık kurulur; saldırıda taş ve ok yağar
+function drawSiege(tw,now,s){const g=tw.sg,att=S.realms[g.by];if(!att||!att.alive)return;
+ const a=S.attacks.find(q=>q.att===g.by&&q.tgt===tw.owner),z=clamp(s*1.1,7,26),col=att.color,dcol=S.realms[tw.owner].color;
+ const [vx0,vy0]=s2w(-80,-80),[vx1,vy1]=s2w(innerWidth+80,innerHeight+80);if(tw.x<vx0-8||tw.x>vx1+8||tw.y<vy0-8||tw.y>vy1+8)return;
+ const tr=townRadius(tw)*TOWN_K,m=clamp(z*1.3/s,.8,2.4),R=tr+.9*m,a0=Math.atan2(att.cy-tw.y,att.cx-tw.x);
+ const prep=g.ph==='prep',p=prep?clamp((S.tick-g.t0)/(DEV.siegePrep*TPS),0,1):1,assault=!prep&&!g.won;
+ // yer seçimi (karada): bir kez hesaplanır
+ if(!g.spots||g.spR!==R){g.spR=R;g.spots=[];const K=30;for(let i=0;i<K;i++){const an=a0+(i/(K-1)-.5)*4.4+(rnd()-.5)*.08,rr=R+(i%3)*.35*m+(rnd()-.5)*.2;
+   const x=tw.x+Math.cos(an)*rr,y=tw.y+Math.sin(an)*rr;if(ter[(y|0)*W+(x|0)])g.spots.push({x,y,an,ph:rnd()*6,k:UNIT_K[i%UNIT_K.length]})}
+  g.cats=[];for(const d of[0,.55,-.55,1.1,-1.1]){const an=a0+d,rr=R+1.1*m,x=tw.x+Math.cos(an)*rr,y=tw.y+Math.sin(an)*rr;if(ter[(y|0)*W+(x|0)]&&g.cats.length<3)g.cats.push({x,y,an})}
+  g.tents=[];for(const d of[.25,-.25,.8,-.8,1.3]){const an=a0+d,rr=R+2*m,x=tw.x+Math.cos(an)*rr,y=tw.y+Math.sin(an)*rr;if(ter[(y|0)*W+(x|0)])g.tents.push({x,y})}}
+ const n=Math.min(g.spots.length,a?clamp(Math.round(Math.sqrt(a.troops)/2.2),8,30):8);
+ // çadırlar
+ for(const t of g.tents){const[cx,cy]=w2s(t.x,t.y),al=clamp(p*2,0,1);ctx.globalAlpha=al;
   ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(cx+2,cy+z*.3,z*.65,z*.2,0,0,7);ctx.fill();
-  ctx.fillStyle=css(mix(col,[240,230,210],.4));ctx.strokeStyle='rgba(30,18,8,.9)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-z*.6,cy+z*.3);ctx.lineTo(cx,cy-z*.6);ctx.lineTo(cx+z*.6,cy+z*.3);ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.beginPath();ctx.moveTo(cx,cy-z*.6);ctx.lineTo(cx,cy+z*.3);ctx.stroke()}
- const t=(now%2400)/2400,f=t<.12?-1+t/.12*2:1-(t-.12)/.88*2;
- ctx.save();ctx.translate(x,y);ctx.rotate(ang+Math.PI);
- ctx.fillStyle='#6b4a2c';ctx.strokeStyle='#2a1a0c';ctx.lineWidth=1;ctx.fillRect(-z*.5,-z*.35,z,z*.7);ctx.strokeRect(-z*.5,-z*.35,z,z*.7);
- ctx.fillStyle='#3a2a1a';for(const[wx,wy]of[[-.45,-.42],[.35,-.42],[-.45,.32],[.35,.32]])ctx.fillRect(wx*z,wy*z,z*.14,z*.12);
- ctx.strokeStyle='#5a3d22';ctx.lineWidth=Math.max(1.5,z*.12);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(f*z*1.1,0);ctx.stroke();
- ctx.fillStyle='#4a4640';ctx.beginPath();ctx.arc(f*z*1.1,0,z*.15,0,7);ctx.fill();ctx.restore();
- const[hx,hy]=w2s(tw.x+Math.cos(ang)*tr*.95,tw.y+Math.sin(ang)*tr*.95);
- if(t>.12&&t<.6){const u=(t-.12)/.48,qx=x+(hx-x)*u,qy=y+(hy-y)*u-Math.sin(u*Math.PI)*z*3;ctx.fillStyle='#3a3630';ctx.beginPath();ctx.arc(qx,qy,Math.max(1.5,z*.14),0,7);ctx.fill()}
- if(t>.58&&t<.9){const u=(t-.58)/.32;ctx.globalAlpha=1-u;ctx.fillStyle='#d8c8a8';ctx.beginPath();ctx.arc(hx,hy,z*(.3+u),0,7);ctx.fill();ctx.globalAlpha=1}
- if(tw.siege>=siegeNeed(tw.siegeBy,tw)){ctx.fillStyle='#5a5246';for(let k=0;k<7;k++){const a=k*2.4;ctx.beginPath();ctx.arc(hx+Math.cos(a)*z*.5,hy+Math.sin(a)*z*.35,z*(.12+(k%3)*.05),0,7);ctx.fill()}}
- // ordugâhın önünde bekleyen askerler
- for(let k=0;k<4;k++){const sx=x+px*(k-1.5)*z*.9-Math.cos(ang)*z*.6,sy=y+py*(k-1.5)*z*.9-Math.sin(ang)*z*.6;drawSoldier(sx,sy,z*.9,col,Math.cos(ang)>0?-1:1,now/500+k,false,false)}}
+  ctx.fillStyle=css(mix(col,[240,230,210],.45));ctx.strokeStyle='rgba(30,18,8,.9)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-z*.6,cy+z*.3);ctx.lineTo(cx,cy-z*.62);ctx.lineTo(cx+z*.6,cy+z*.3);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx,cy-z*.62);ctx.lineTo(cx,cy+z*.3);ctx.stroke();ctx.fillStyle=css(col);ctx.fillRect(cx,cy-z*.95,z*.32,z*.2)}
+ ctx.globalAlpha=1;
+ // askerler: hazırlıkta ordugâhtan çevreye yürür, saldırıda surlara yüklenir
+ const ox=tw.x+Math.cos(a0)*(R+3*m),oy=tw.y+Math.sin(a0)*(R+3*m),list=[];
+ for(let i=0;i<n;i++){const u=g.spots[i],q=clamp(p*1.5-i*.015,0,1),push=assault?Math.max(0,Math.sin(now/700+u.ph))*.18*m:0;
+  u.cx=ox+(u.x-ox)*q-Math.cos(u.an)*push;u.cy=oy+(u.y-oy)*q-Math.sin(u.an)*push;u.mv=q<1;list.push(u)}
+ list.sort((p_,q)=>p_.cy-q.cy);
+ for(const u of list){const[x,y]=w2s(u.cx,u.cy);drawSoldier(x,y,z*.9,col,Math.cos(u.an)>0?-1:1,now/(u.mv?260:assault?420:900)+u.ph,false,false,u.k)}
+ // mancınıklar: hazırlıkta iskele kurulur, saldırıda taş atar
+ for(let ci=0;ci<g.cats.length;ci++){const c=g.cats[ci],[x,y]=w2s(c.x,c.y),bp=clamp(p*1.25-ci*.12,0,1),ang=c.an;
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang+Math.PI);ctx.globalAlpha=.35+.65*bp;
+  ctx.fillStyle='#6b4a2c';ctx.strokeStyle='#2a1a0c';ctx.lineWidth=1;ctx.fillRect(-z*.55,-z*.38,z*1.1,z*.76);ctx.strokeRect(-z*.55,-z*.38,z*1.1,z*.76);
+  ctx.fillStyle='#3a2a1a';for(const[wx,wy]of[[-.5,-.46],[.38,-.46],[-.5,.34],[.38,.34]])ctx.fillRect(wx*z,wy*z,z*.15,z*.13);
+  const t=((now+ci*830)%3200)/3200,f=!assault?-1+bp*.2:t<.12?-1+t/.12*2:1-(t-.12)/.88*2;
+  if(bp>.55){ctx.strokeStyle='#5a3d22';ctx.lineWidth=Math.max(1.5,z*.13);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(f*z*1.15,0);ctx.stroke();ctx.fillStyle='#4a4640';ctx.beginPath();ctx.arc(f*z*1.15,0,z*.16,0,7);ctx.fill()}
+  else{ctx.strokeStyle='#8a6440';ctx.lineWidth=1;ctx.setLineDash([2,2]);ctx.strokeRect(-z*.4,-z*.25,z*.8,z*.5);ctx.setLineDash([])}
+  ctx.restore();ctx.globalAlpha=1;
+  if(prep&&bp<1){const hm=Math.abs(Math.sin(now/160+ci));const[hx,hy]=[x+z*.7,y-z*.2];ctx.strokeStyle='#3a2a1a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(hx+z*.3,hy-z*.3*hm);ctx.stroke();
+   if(hm>.95){ctx.fillStyle='#ffe2a0';ctx.beginPath();ctx.arc(x+z*.5,y-z*.15,1.6,0,7);ctx.fill()}}
+  if(assault){const wx=tw.x+Math.cos(ang)*tr*.82,wy=tw.y+Math.sin(ang)*tr*.82,[hx,hy]=w2s(wx,wy);
+   if(t>.12&&t<.62){const u=(t-.12)/.5,qx=x+(hx-x)*u,qy=y+(hy-y)*u-Math.sin(u*Math.PI)*z*3.2;ctx.fillStyle='#3a3630';ctx.beginPath();ctx.arc(qx,qy,Math.max(1.6,z*.16),0,7);ctx.fill()}
+   if(t>.6&&t<.95){const u=(t-.6)/.35;ctx.globalAlpha=(1-u)*.85;ctx.fillStyle='#d8c8a8';ctx.beginPath();ctx.arc(hx,hy,z*(.3+u*1.1),0,7);ctx.fill();
+    ctx.fillStyle='#6a5a48';for(let k=0;k<5;k++){const an=k*1.3+ci;ctx.beginPath();ctx.arc(hx+Math.cos(an)*z*u*1.2,hy+Math.sin(an)*z*u*.8-z*u*.6,z*.08,0,7);ctx.fill()}ctx.globalAlpha=1}}}
+ // ok düellosu: surlardan kuşatanlara, kuşatan okçulardan surlara
+ if(assault&&n){ctx.strokeStyle='rgba(40,28,16,.9)';ctx.lineWidth=Math.max(1,z*.06);ctx.lineCap='round';
+  const arrow=(x0,y0,x1,y1,ph)=>{const t=ph,h=Math.max(.6,Math.hypot(x1-x0,y1-y0)*.3),x=x0+(x1-x0)*t,y=y0+(y1-y0)*t-h*4*t*(1-t),dx=x1-x0,dy=(y1-y0)-h*4*(1-2*t),L=Math.hypot(dx,dy)||1,[sx,sy]=w2s(x,y),al=z*.5;ctx.beginPath();ctx.moveTo(sx-dx/L*al,sy-dy/L*al);ctx.lineTo(sx,sy);ctx.stroke()};
+  const NA=Math.min(14,4+(tw.walls|0)*3);
+  for(let k=0;k<NA;k++){const an=a0+(k/(NA-1)-.5)*3.6,wx=tw.x+Math.cos(an)*tr*.8,wy=tw.y+Math.sin(an)*tr*.8,u=list[(k*7)%list.length],ph=((now/1500)+k*.137)%1;if(ph<.85)arrow(wx,wy-.15,u.cx,u.cy-.2,ph/.85)}
+  for(let k=0;k<list.length;k++){const u=list[k];if(u.k!==1)continue;const an=u.an+(k%3-1)*.15,ph=((now/1700)+u.ph*.21)%1;if(ph<.85)arrow(u.cx,u.cy-.35,tw.x+Math.cos(an)*tr*.6,tw.y+Math.sin(an)*tr*.6,ph/.85)}
+  // surlarda okçular (savunan rengi)
+  for(let k=0;k<NA;k+=2){const an=a0+(k/(NA-1)-.5)*3.6,[x,y]=w2s(tw.x+Math.cos(an)*tr*.86,tw.y+Math.sin(an)*tr*.86);drawSoldier(x,y,z*.75,dcol,Math.cos(an)>0?1:-1,now/900+k,true,false,1)}
+  // yangın dumanı
+  for(let k=0;k<3;k++){const ph=(now/2600+k/3)%1,an=a0+(k-1)*.5,[x,y]=w2s(tw.x+Math.cos(an)*tr*.5,tw.y+Math.sin(an)*tr*.5);ctx.globalAlpha=(1-ph)*.35;ctx.fillStyle='#4a4038';ctx.beginPath();ctx.arc(x+ph*z*.6,y-ph*z*2.4,z*(.35+ph*.9),0,7);ctx.fill()}
+  ctx.globalAlpha=1}}
 function label(text,x,y,fs,col,serif){ctx.font=`600 ${fs|0}px ${serif?SERIF:'system-ui,sans-serif'}`;ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.lineWidth=3;ctx.strokeStyle='rgba(20,12,4,.75)';ctx.strokeText(text,x,y);ctx.fillStyle=col;ctx.fillText(text,x,y)}
 function star(x,y,R,r){for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,d=i%2?r:R;i?ctx.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d):ctx.moveTo(x+Math.cos(a)*d,y+Math.sin(a)*d)}ctx.closePath()}
 
@@ -1758,12 +1811,12 @@ function renderTown(tw){
   h+=`<div class="kv"><span>Durum</span><b>Harabe</b></div><div class="kv"><span>Korunan</span><b>${tw.market?'Pazar '+tw.market:''}${tw.port?' · Liman':''}${!tw.market&&!tw.port?'—':''}</b></div>
   <button id="tcRestore" class="primary" ${p.gold<c||p.pop<1500||!canRestore(tw)?'disabled':''}>Onar · ${fmt(c)} altın</button>
   <small style="color:var(--dim)">${!canRestore(tw)?'Çok yakında çalışan bir şehir var.':'1.500 nüfus gerekir.'}</small>`}
- else{const wc=wallUpCost(tw),sieged=tw.walls&&tw.siege>0&&S.tick-tw.siegeT<30;
+ else{const wc=wallUpCost(tw),sieged=!!tw.sg;
   h+=`<div class="res" title="Çevredeki kaynaklar (5 karo)">${resLine(tw.res,true)}</div>
   <div class="kv"><span>Ticaret geliri</span><b>${fmt(tw.earned)} altın</b></div><div class="kv"><span>Kervanlar</span><b>${tw.active} / ${capN}</b></div>
   ${tw.capital?'<div class="kv"><span>Sadakat</span><b>Başkent</b></div>':`<div class="kv"><span>Sadakat</span><b style="color:${tw.loy<25?'var(--red)':tw.loy<50?'var(--gold2)':'var(--green)'}">%${tw.loy|0}</b></div><div class="bar loy"><i style="width:${tw.loy}%"></i></div>`}
   <div class="kv"><span>Pazar</span><b>${tw.market}/3</b></div><div class="kv"><span>Liman</span><b>${tw.port?'Var':'Yok'}</b></div>
-  <div class="kv"><span>Surlar</span><b>${sieged?`Kuşatmada %${Math.min(100,tw.siege/siegeNeed(tw.siegeBy,tw)*100)|0}`:WALL_N[tw.walls|0]}</b></div><div class="kv"><span>Kışla</span><b>${tw.barracks?tw.barracks+'/2':'Yok'}</b></div>
+  <div class="kv"><span>Surlar</span><b>${sieged?(tw.sg.ph==='prep'?'Kuşatma hazırlığı':`Kuşatmada · savunma ${fmt(tw.sg.def)}`):WALL_N[tw.walls|0]}</b></div><div class="kv"><span>Kışla</span><b>${tw.barracks?tw.barracks+'/2':'Yok'}</b></div>
   <div class="kv"><span>Muhafız</span><b>${tw.guard>=1?'🛡 '+fmt(tw.guard):'Yok'}</b></div>
   ${tw.guard>=50?'<button id="tcGuard">🚩 Muhafızı tümene çevir</button>':'<small style="color:var(--dim)">Muhafız için: tümenine dokun, sonra bu şehre dokun.</small>'}
   <div class="kv"><span>Şehir gelişimi</span><b>%${Math.round((tw.grow||0)*100)}</b></div><div class="bar"><i style="width:${Math.round(((tw.grow||0)%1||((tw.grow||0)>=1?1:0))*100)}%"></i></div>
