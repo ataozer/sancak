@@ -85,6 +85,9 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
 #townCard h3{margin:0;font-family:var(--serif);font-size:20px}
 #townCard .kv{display:flex;justify-content:space-between;color:var(--dim)}#townCard .kv b{color:var(--txt)}
 #townCard>*{flex-shrink:0}
+#devPanel{background:#1d1710;accent-color:#e2b45a;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,94vw);max-height:88vh;overflow:auto;z-index:30;padding:14px;gap:6px;text-align:left}
+#devPanel h3{margin:0;font-family:var(--serif)}#devPanel .dr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;font-size:13px}
+#devPanel .dr input{grid-column:1/3;width:100%}#devPanel .dr b{color:var(--gold2)}#devPanel .db{display:flex;gap:6px}#devPanel .db button{flex:1}
 #overlay{position:fixed;inset:0;background:rgba(10,8,5,.6);display:flex;align-items:center;justify-content:center;z-index:10;backdrop-filter:blur(2px)}
 #overlay .plate{padding:22px;display:flex;flex-direction:column;gap:10px;min-width:270px;max-width:92vw;text-align:center}
 #overlay h2{margin:0;font-family:var(--serif);color:var(--gold2);font-size:28px}
@@ -138,6 +141,7 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
   <div class="row"><span>Rakip beylikler</span><button data-k="ai" data-v="-1">−</button><b id="aiN">12</b><button data-k="ai" data-v="1">+</button></div>
   <div class="row"><span>Küçük topluluklar</span><button data-k="min" data-v="-10">−</button><b id="minN">40</b><button data-k="min" data-v="10">+</button></div>
   <button id="start" class="primary">Oyunu başlat</button>
+  <button id="devBtn">🛠 Geliştirici modu</button>
   <details><summary>Nasıl oynanır</summary><ol>
    <li>Haritada boş bir toprağa dokun: beyliğin orada kurulur.</li>
    <li>Nüfus kendiliğinden artar; genişlemek ve savaşmak için onu harcarsın. Tarlalar ve çayırlar daha çok insan besler.</li>
@@ -153,6 +157,7 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
    <li><b>Sur ve kuşatma:</b> ahşap çit → taş sur → burçlu kale. Surlu şehrin çevresi kuşatma bitmeden alınamaz. Kışla savunmayı ve sadakati artırır. Her yükseltme şehrin görünümünde belirir.</li>
    <li><b>Paralı asker:</b> altınla anında asker, ama her saniye maaş ister. Altın biterse sana döner.</li>
    <li><b>Şehirler:</b> çevredeki orman, maden, kıyı ve tarla şehre güç katar. Pazar 3'te uzmanlık seçilir. Fethedilen şehirlerin sadakati düşüktür, isyan edebilir.</li>
+   <li><b>Ekonomi:</b> nüfusun vergi, her pazar seviyesi sürekli altın getirir. “Evler ekle” şehri büyütür, nüfus sınırını ve nüfus artışını yükseltir.</li>
    <li><b>Çağlar:</b> şehirler bilgi üretir. Sultanlık ve İmparatorluk yeni güçler açar.</li>
    <li>S: hız · Boşluk basılı: çıplak harita · Esc: kapat / menü</li>
   </ol></details>
@@ -187,6 +192,7 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
 <div id="toasts"></div>
 <div id="ctx" class="plate" hidden></div>
 <div id="townCard" class="plate" hidden></div>
+<div id="devPanel" class="plate" hidden></div>
 <div id="overlay" hidden></div>
 <div id="loading" hidden><div class="plate">Harita hazırlanıyor…</div></div>
 
@@ -206,6 +212,16 @@ const DIFF={
  normal:{minFill:.5, expRatio:.3, warThresh:1.4,aggr:.4, warRatio:.35,playerBias:1,  think:15},
  hard:  {minFill:.42,expRatio:.36,warThresh:1.12,aggr:.62,warRatio:.42,playerBias:1.35,think:10}
 };
+// ---- geliştirici modu ayarları (menüdeki "Geliştirici modu" panelinden değişir, cihazda saklanır)
+const DEV_DEF={plPop:1.15,aiPop:1,aiAggr:1,aiExpand:1,aiSpeed:1,plGold:1,tax:.15,market:.5,housePop:4,houseCap:250,startGold:350,startPop:2500,aiStart:2500,grace:180,aiVsPl:.85};
+const DEV_INFO=[
+ ['plPop','Oyuncu nüfus artışı',.5,3,.05,'×'],['aiPop','Bot nüfus artışı',.3,3,.05,'×'],
+ ['aiAggr','Bot saldırganlığı',0,3,.05,'×'],['aiVsPl','Botların sana yönelmesi',0,3,.05,'×'],['grace','Başlangıç barışı (sn, botlar sana saldırmaz)',0,600,15,''],['aiExpand','Bot genişleme hızı',.2,3,.05,'×'],['aiSpeed','Bot karar hızı',.3,3,.05,'×'],
+ ['plGold','Oyuncu altın geliri',.5,4,.05,'×'],['tax','Vergi (1.000 nüfus başına altın/sn)',0,1,.01,''],
+ ['market','Pazar geliri (seviye başına altın/sn)',0,3,.05,''],['housePop','Ev başına nüfus artışı (%)',0,15,.5,'%'],['houseCap','Ev başına nüfus sınırı',0,1000,25,''],
+ ['startGold','Başlangıç altını',0,5000,50,''],['startPop','Oyuncu başlangıç nüfusu',500,10000,100,''],['aiStart','Bot başlangıç nüfusu',500,10000,100,'']];
+let DEV=Object.assign({},DEV_DEF);try{Object.assign(DEV,JSON.parse(localStorage.getItem('sancak.dev')||'{}'))}catch(e){}
+function saveDev(){try{localStorage.setItem('sancak.dev',JSON.stringify(DEV))}catch(e){}}
 // ---- ileri sistemler
 const SEASON_LEN=150; // saniye
 const SEASONS=[
@@ -609,7 +625,7 @@ function buildTownSprite(tw){
 // ================================================================ oyun durumu
 let S=null;
 const opts={diff:'normal',ai:12,min:40,name:'Benim Beyliğim',map:'anadolu'};
-function newRealm(name,color,kind){const r={id:S.realms.length,name,color,kind,pop:kind==='minor'?1200:2500,gold:kind==='minor'?0:350,tiles:0,cap:0,alive:true,nTowns:0,townCap:0,think:(rnd()*20)|0,cx:0,cy:0,ang:0,len:0,goldRate:0,popRate:0,earned:0,merc:0,know:0,age:0,mineGold:0,knowRate:0,lost:0};r.goldHist=r.gold;r.popHist=r.pop;S.realms.push(r);return r}
+function newRealm(name,color,kind){const r={id:S.realms.length,name,color,kind,pop:kind==='minor'?1200:kind==='player'?DEV.startPop:DEV.aiStart,gold:kind==='minor'?0:kind==='player'?DEV.startGold:350,tiles:0,cap:0,alive:true,nTowns:0,townCap:0,think:(rnd()*20)|0,cx:0,cy:0,ang:0,len:0,goldRate:0,popRate:0,earned:0,merc:0,know:0,age:0,mineGold:0,knowRate:0,lost:0};r.goldHist=r.gold;r.popHist=r.pop;S.realms.push(r);return r}
 function maxPop(r){return(600+r.cap+r.townCap)*(r.age>=2?1.1:1)}
 function key(a,b){return a<b?a+','+b:b+','+a}
 function hostile(a,b){return a>=0&&b>=0&&(S.wars.get(key(a,b))||0)>S.time}
@@ -639,8 +655,8 @@ function makeTown(r,t,capital){const tw={id:S.towns.length,t,x:tx(t)+.5,y:ty(t)+
   walls:0,barracks:0,pdir:seaDir(t),grow:capital?.3:.08,siege:0,siegeT:-999,spec:null,res:townRes(t),loy:capital?100:70,orig:r.id};
  S.towns.push(tw);townAt[t]=tw.id;const R=4;for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const x=tw.x-.5+i,y=tw.y-.5+j;if(x<0||y<0||x>=W||y>=H||i*i+j*j>R*R)continue;townDef[y*W+x]=tw.id+1}
  if(capital&&r.kind!=='minor')r.capital=tw.id;return tw}
-function refreshTowns(){for(const r of S.realms){r.nTowns=0;r.townCap=0;r.mineGold=0;r.knowRate=0}
- for(const tw of S.towns){if(tw.ruin||tw.owner<0)continue;const r=S.realms[tw.owner],rs=tw.res;r.nTowns++;
+function refreshTowns(){for(const r of S.realms){r.nTowns=0;r.townCap=0;r.mineGold=0;r.knowRate=0;r.houses=0;r.mkt=0}
+ for(const tw of S.towns){if(tw.ruin||tw.owner<0)continue;const r=S.realms[tw.owner],rs=tw.res;r.nTowns++;r.houses+=tw.houses|0;r.mkt+=tw.market;r.townCap+=(tw.houses|0)*DEV.houseCap;
   r.townCap+=(tw.capital?4000:2600)+Math.round((tw.grow||0)*1800)+tw.market*600+(tw.port?400:0)+rs.tarla*18+rs.kiyi*8+(tw.spec==='tarim'?3000:0);
   r.mineGold+=rs.dag*.003;r.knowRate+=.04+tw.market*.01+(tw.spec==='medrese'?.25:0)}}
 // şehrin çevresindeki kaynaklar (yarıçap 5)
@@ -934,7 +950,7 @@ function computeAdj(){
   r.ang=clamp(ang,-.6,.6);r.len=Math.sqrt(Math.max(l1,1))*3.2}
 }
 function aiStep(r){
- const d=DIFF[opts.diff],mx=maxPop(r),adj=S.adj[r.id]||new Map(),fc=aiFoundGate(r);
+ const d0=DIFF[opts.diff],A=DEV.aiAggr,E=DEV.aiExpand,d={...d0,aggr:Math.min(1,d0.aggr*A),warThresh:d0.warThresh/Math.max(.2,A),warRatio:Math.min(.8,d0.warRatio*(.7+.3*A)),expRatio:Math.min(.8,d0.expRatio*E),minFill:clamp(d0.minFill/Math.sqrt(E),.15,.95)},mx=maxPop(r),adj=S.adj[r.id]||new Map(),fc=aiFoundGate(r);
  const ruin=S.towns.find(tw=>tw.owner===r.id&&tw.ruin);
  aiAdvanced(r);
  if(ruin&&r.gold>restoreCost(r,ruin)&&r.pop>1500&&canRestore(ruin)){r.gold-=restoreCost(r,ruin);restoreTown(r,ruin)}
@@ -942,10 +958,10 @@ function aiStep(r){
  else if(r.gold>1500+fc*.25&&rnd()<.45){const tw=pick(workingTowns(r));if(tw){if(!tw.port&&portOK(tw)){r.gold-=1500;tw.port=true}else if(tw.market<3){r.gold-=1500;tw.market++}refreshTowns()}}
  if(S.attacks.filter(a=>a.att===r.id).length>=2)return;
  if(r.pop<mx*d.minFill)return;
- if((adj.get(-1)||0)>0&&rnd()<.85){launchAttack(r,-1,d.expRatio);return}
+ if((adj.get(-1)||0)>0&&rnd()<Math.min(.97,.85*Math.sqrt(E))){launchAttack(r,-1,d.expRatio);return}
  let best=null,bs=0;
- for(const[o,c]of adj){if(o<0)continue;const e=S.realms[o];if(!e.alive||hasPact(r.id,o))continue;
-  const s=r.pop/(e.pop+1)*(e.kind==='minor'?1.4:1)*(o===S.player?.id?d.playerBias:1)*(1+Math.min(c,60)/120);if(s>bs){bs=s;best=e}}
+ for(const[o,c]of adj){if(o<0)continue;const e=S.realms[o];if(!e.alive||hasPact(r.id,o))continue;if(e===S.player&&(S.time<DEV.grace||DEV.aiVsPl<=0))continue;
+  const s=r.pop/(e.pop+1)*(e.kind==='minor'?1.4:1)*(o===S.player?.id?d.playerBias*DEV.aiVsPl:1)*(1+Math.min(c,60)/120);if(s>bs){bs=s;best=e}}
  if(best&&bs>d.warThresh&&rnd()<d.aggr)launchAttack(r,best.id,d.warRatio);
 }
 function aiAdvanced(r){
@@ -1013,15 +1029,17 @@ function step(){
  const ns=((S.time/SEASON_LEN)|0)%4;if(ns!==S.season){S.season=ns;const se=SEASONS[ns];if(S.phase==='play')toast(`${se.i} ${se.n}: ${se.d}`)}
  const grow=S.season===3?.6:1,gm=S.season===2?1.25:1;
  for(const r of S.realms){if(!r.alive)continue;const mx=maxPop(r);
-  if(r.pop<mx)r.pop+=Math.max(.4,.0035*r.pop*(1-r.pop/mx))*grow;else r.pop-=(r.pop-mx)*.01;
-  r.gold+=r.cap*.000034*gm+r.nTowns*.02+r.mineGold}
+  if(r.pop<mx){const pm=(r.kind==='player'?DEV.plPop:r.kind==='ai'?DEV.aiPop:1)*(1+Math.min(1.5,(r.houses||0)*DEV.housePop/100));
+   // yeniden dolum terimi: savaşta nüfus harcayan da toparlanabilir (eskiden düşük nüfus neredeyse hiç artmıyordu)
+   r.pop=Math.min(mx,r.pop+Math.max(.4,.0035*r.pop*(1-r.pop/mx),.0011*mx*(1-r.pop/mx))*grow*pm)}else r.pop-=(r.pop-mx)*.01;
+  r.gold+=(r.cap*.000034*gm+r.nTowns*.02+r.mineGold+r.pop*DEV.tax/10000+(r.mkt||0)*DEV.market/TPS)*(r.kind==='player'?DEV.plGold:1)}
  for(const a of[...S.attacks])if(S.attacks.includes(a))stepAttack(a);
  for(const a of S.attacks)a.mor-=Math.min(.004,S.realms[a.att].lost*.0003);
  for(const r of S.realms)r.lost=0;
  stepFleets();stepBlocks();stepTrade();stepSiege();
  if(S.tick%10===0){stepLoyalty();stepAges();stepMercs();stepGrowth()}
  if(S.tick%20===0){computeAdj();computeSupply()}
- const th=DIFF[opts.diff].think;
+ const th=Math.max(2,Math.round(DIFF[opts.diff].think/DEV.aiSpeed));
  for(const r of S.realms)if(r.alive&&r.kind==='ai'&&(S.tick+r.think)%th===0)aiStep(r);
  if(S.tick%TPS===0)for(const r of S.realms){r.goldRate=r.gold-r.goldHist;r.popRate=r.pop-r.popHist;r.goldHist=r.gold;r.popHist=r.pop}
  const p=S.player;if(p&&p.alive&&!S.over){if(p.tiles/landTotal>=.5||!S.realms.some(r=>r.kind==='ai'&&r.alive))gameOver(true)}
@@ -1541,8 +1559,8 @@ function renderTown(tw){
   <div class="kv"><span>Pazar</span><b>${tw.market}/3</b></div><div class="kv"><span>Liman</span><b>${tw.port?'Var':'Yok'}</b></div>
   <div class="kv"><span>Surlar</span><b>${sieged?`Kuşatmada %${Math.min(100,tw.siege/siegeNeed(tw.siegeBy,tw)*100)|0}`:WALL_N[tw.walls|0]}</b></div><div class="kv"><span>Kışla</span><b>${tw.barracks?tw.barracks+'/2':'Yok'}</b></div>
   <div class="kv"><span>Şehir gelişimi</span><b>%${Math.round((tw.grow||0)*100)}</b></div><div class="bar"><i style="width:${Math.round((tw.grow||0)*100)}%"></i></div>
-  <button id="tcHouse" class="primary" ${(tw.grow||0)>=1||p.gold<houseCost(tw)?'disabled':''}>${(tw.grow||0)>=1?'Şehir tam gelişti':'🏠 Evler ekle · '+fmt(houseCost(tw))} <small>(+nüfus sınırı)</small></button>
-  <button id="tcMarket" ${tw.market>=3||p.gold<1500?'disabled':''}>Pazarı geliştir · 1.500 <small>(+1 kervan)</small></button>
+  <button id="tcHouse" class="primary" ${(tw.grow||0)>=1||p.gold<houseCost(tw)?'disabled':''}>${(tw.grow||0)>=1?'Şehir tam gelişti':'🏠 Evler ekle · '+fmt(houseCost(tw))} <small>(+${DEV.houseCap} nüfus sınırı, +%${DEV.housePop} artış)</small></button>
+  <button id="tcMarket" ${tw.market>=3||p.gold<1500?'disabled':''}>Pazarı geliştir · 1.500 <small>(+1 kervan, +${DEV.market} altın/sn)</small></button>
   <button id="tcPort" ${tw.port||!portOK(tw)||p.gold<1500?'disabled':''}>${tw.port?'Liman kuruldu':portOK(tw)?'Liman kur · 1.500':'Liman kurulamaz (kıyı uzak)'}</button>
   <button id="tcWalls" ${(tw.walls|0)>=3||p.gold<wc?'disabled':''}>${(tw.walls|0)>=3?'Burçlu kale tamam':(tw.walls?'Surları yükselt → ':'Sur kur → ')+WALL_N[(tw.walls|0)+1]+' · '+fmt(wc)}${(tw.walls|0)<3&&tw.res.orman>8?' <small>(kereste indirimi)</small>':''}</button>
   <button id="tcBarr" ${(tw.barracks|0)>=2||p.gold<BARR_COST[Math.min(1,tw.barracks|0)]?'disabled':''}>${(tw.barracks|0)>=2?'Kışla tam':(tw.barracks?'Kışlayı büyüt · ':'Kışla kur · ')+fmt(BARR_COST[Math.min(1,tw.barracks|0)])} <small>(savunma +%25, sadakat)</small></button>`;
@@ -1739,6 +1757,16 @@ document.querySelectorAll('#diffRow button').forEach(b=>b.onclick=()=>{opts.diff
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=+b.dataset.v;
  if(k==='ai'){opts.ai=clamp(opts.ai+v,2,24);$('aiN').textContent=opts.ai}else{opts.min=clamp(opts.min+v,0,120);$('minN').textContent=opts.min}});
 async function selectMap(id){try{await loadMap(id);fitCam();cam.s*=1.6;cam.x+=innerWidth/cam.s*.3}catch(err){$('loading').hidden=true;alert(err.message)}}
+function openDev(){const el=$('devPanel'),v=(k,x)=>{const i=DEV_INFO.find(q=>q[0]===k);return i[5]==='×'?'×'+(+x).toFixed(2):i[5]==='%'?'%'+x:i[4]<1?(+x).toFixed(2):fmt(+x)};
+ el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h3>🛠 Geliştirici modu</h3><button id="devX">✕</button></div>
+ <small style="color:var(--dim)">Ayarlar yeni oyunda geçerli olur ve bu cihazda saklanır. Zorluk seçimi bunların üstüne uygulanır.</small>
+ ${DEV_INFO.map(([k,n,mn,mxx,st])=>`<label class="dr"><span>${n}</span><b id="dv_${k}">${v(k,DEV[k])}</b><input type="range" min="${mn}" max="${mxx}" step="${st}" value="${DEV[k]}" data-k="${k}"></label>`).join('')}
+ <div class="db"><button id="devReset">Varsayılana dön</button><button id="devOk" class="primary">Kaydet</button></div>`;
+ el.hidden=false;
+ el.querySelectorAll('input[data-k]').forEach(i=>i.oninput=()=>{DEV[i.dataset.k]=+i.value;$('dv_'+i.dataset.k).textContent=v(i.dataset.k,i.value)});
+ $('devReset').onclick=()=>{DEV=Object.assign({},DEV_DEF);saveDev();openDev()};
+ $('devOk').onclick=$('devX').onclick=()=>{saveDev();el.hidden=true}}
+$('devBtn').onclick=openDev;
 $('start').onclick=async()=>{const b=$('start');if(b.disabled)return;b.disabled=true;try{await ADS.maybeInterstitial()}finally{b.disabled=false}opts.name=$('nameIn').value.trim()||'Benim Beyliğim';await loadMap(opts.map);$('menu').hidden=true;$('hud').hidden=false;newGame();fitCam();updateHud()};
 
 addEventListener('resize',resize);
