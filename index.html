@@ -72,10 +72,10 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
 #adBtn{border-color:var(--gold);color:var(--gold2);white-space:nowrap}#adBtn small{font-size:11px}#foundBtn.on{border-color:var(--gold);color:var(--gold2)}
 #hint{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;text-align:center;pointer-events:none;font-family:var(--serif)}
 #hint:empty{display:none}
-#toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 88px);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(540px,calc(100% - 16px))}
-.toast{padding:8px 13px;pointer-events:auto;display:flex;gap:10px;align-items:center;animation:fin .22s}
+#toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 88px);display:flex;flex-direction:column;gap:3px;align-items:center;pointer-events:none;width:min(340px,calc(100% - 120px))}
+.toast{padding:2px 8px;pointer-events:auto;display:flex;gap:6px;align-items:center;animation:fin .22s;font:600 11px/1.3 system-ui,sans-serif;max-width:100%;border-radius:8px;opacity:.92}.toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .toast.bad{border-color:rgba(226,106,85,.65)}
-.toast button{padding:2px 9px}
+.toast button{padding:0 5px;font-size:11px;line-height:1.4;flex-shrink:0}
 @keyframes fin{from{opacity:0;transform:translateY(6px)}}
 #ctx{position:fixed;min-width:200px;padding:6px;display:flex;flex-direction:column;gap:4px;z-index:5}
 #ctx h4{margin:3px 5px 5px;font-size:15px;font-family:var(--serif);font-weight:600}
@@ -167,7 +167,7 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
    <li><b>İkmal:</b> şehirlerinden uzak ya da bağlantısı kesilmiş ordular erir. Düşmanı ikiye bölersen kopan cep yarı savunmayla kalır.</li>
    <li><b>Moral:</b> kazandıkça yükselir, şehir ve toprak kaybettikçe düşer. Moral çökerse ordu bozguna uğrar.</li>
    <li><b>Mevsimler:</b> kış dağları, bahar nehirleri, yaz çölleri zorlaştırır; sonbahar hasat getirir.</li>
-   <li><b>Kuşatma:</b> her düşman şehri önce kuşatılır. Ordu 20 sn ordugâh ve mancınık kurar, sonra mancınıklar taş atar, surlardan oklar yağar. Savunma çökünce şehre girilir. Sur ve kışla savunmayı güçlendirir. Savaşların üstündeki ince çubuk kimin kazandığını ülke renkleriyle gösterir.</li>
+   <li><b>Kuşatma:</b> kuşatılan şehrine tümen gönderirsen (tümene dokun, sonra şehre dokun) tümen şehre girmez, kuşatan orduyla meydan savaşına girer. Her düşman şehri önce kuşatılır. Ordu 20 sn ordugâh ve mancınık kurar, sonra mancınıklar taş atar, surlardan oklar yağar. Savunma çökünce şehre girilir. Sur ve kışla savunmayı güçlendirir. Savaşların üstündeki ince çubuk kimin kazandığını ülke renkleriyle gösterir.</li>
    <li><b>Ordu birleştirme:</b> savaştaki tümenine yardım için ikinci tümene dokun, sonra savaşa dokun: ordular birleşip birlikte çarpışır, savaş bitince yine ayrı tümen olur. Düşman toprağında tümenler yavaş yürür; kendi toprağına geri çağrılınca hızlanır.</li>
    <li><b>Sınır garnizonu:</b> komşu beyliğin toprağına basılı tut → “Sınır garnizonu kur”. Askerler o sınır boyunca yayılır, yalnızca savunur: saldıran düşmanı yavaşlatır ve sınırdaki meydan savaşlarına katılır. Karşılıklı saldıran iki ordu karşılaşınca meydan savaşı başlar.</li>
    <li><b>Garnizon:</b> şehir panelinden “Garnizon ekle” ile şehre asker yerleştir. Kuşatmada bir şehir askeri üç kuşatmacıya bedeldir.</li>
@@ -900,6 +900,10 @@ function stepDivs(){
   if(d.order==='join'){const b=S.battles.find(q=>q.id===d.jb);if(!b){d.st='idle';d.order=null;continue}d.gx=b.x;d.gy=b.y}
   const gx=d.wx??d.gx,gy=d.wy??d.gy,dx=gx-d.x,dy=gy-d.y,L=Math.hypot(dx,dy);if(Math.abs(dx)>.05)d.f=dx>0?1:-1;
   if(d.order==='guard'){const tw=S.towns[d.town];if(!tw||tw.owner!==d.owner||tw.ruin){d.st='idle';continue}
+   // kuşatılan şehre yardım: kuşatan orduyla meydan savaşına girer, şehre girmez
+   if(tw.sg&&!tw.sg.won&&L<townRadius(tw)*TOWN_K+2.5){const a=S.attacks.find(q=>q.att===tw.sg.by&&q.tgt===tw.owner);
+    if(a&&a.troops>=30){const ux=L>.01?dx/L:1,uy=L>.01?dy/L:0,B=frontToDiv(a,d.x+ux*1.05,d.y+uy*1.05);tw.sg=null;engage(d,B);
+     if(d.owner===S.player?.id)toast(`⚔ Tümenin ${tw.name} kuşatmasını yarıyor: kuşatan orduyla savaş başladı!`,'',tw);else if(B.owner===S.player?.id)toast(`⚔ ${S.realms[d.owner].name} kuşatmayı yarmak için savaşa girdi!`,'bad',tw);continue}}
    if(L<.6){tw.guard=(tw.guard||0)+d.troops;if(r===S.player)toast(`🛡 ${tw.name} muhafızı: ${fmt(tw.guard)} asker.`,'',tw);S.divs.splice(k,1);if(S.selDiv===d)S.selDiv=null;continue}}
   if(L<.25){if(d.wx!=null){d.wx=d.wy=null;continue}d.st='idle';if(d.order==='attack')divLaunch(d);continue}
   // yabancı toprakta yavaş yürür; kendi toprağına çekilirken hızlanır
@@ -2009,9 +2013,9 @@ const $=id=>document.getElementById(id);
 const mmss=s=>{s=Math.max(0,Math.floor(s));return(s/60|0)+':'+String(s%60).padStart(2,'0')};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(text,kind='',focus){
- if(!S)return;const el=document.createElement('div');el.className='toast plate '+kind;el.textContent=text;
- if(focus){const b=document.createElement('button');b.textContent='Göster';b.onclick=()=>centerOn(focus.x,focus.y);el.appendChild(b)}
- const box=$('toasts');box.appendChild(el);while(box.children.length>4)box.firstChild.remove();setTimeout(()=>el.remove(),focus?6000:3800)}
+ if(!S)return;const el=document.createElement('div');el.className='toast plate '+kind;const sp=document.createElement('span');sp.textContent=text;el.title=text;el.appendChild(sp);
+ if(focus){const b=document.createElement('button');b.textContent='👁';b.title='Göster';b.onclick=()=>centerOn(focus.x,focus.y);el.appendChild(b)}
+ const box=$('toasts');for(const c of box.children)if(c.title===text)c.remove();box.appendChild(el);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>el.remove(),focus?4000:2600)}
 function centerOn(x,y){cam.s=Math.max(cam.s,8);cam.x=x-innerWidth/cam.s/2;cam.y=y-innerHeight/cam.s/2;clampCam()}
 function ratio(){return +$('ratio').value/100}
 function updateHud(){
