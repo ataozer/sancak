@@ -106,7 +106,19 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
  .stat{min-width:0;flex:1}
  #foundBtn,#mercBtn{flex:1;min-width:0}
  #season{font-size:12px}#season .sn{display:none}#clock{display:none}#topr{gap:4px;padding:4px}#topr button{padding:5px 8px}#ageCard small{display:none}
- #townCard{left:8px;right:8px;width:auto;top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 126px)}
+ #townCard{left:auto;right:max(6px,env(safe-area-inset-right));width:min(230px,58vw);min-width:0;top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 126px);
+  max-height:calc(100vh - 200px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:7px 8px;gap:4px;font-size:11.5px;text-align:left}
+ #townCard h3{font-size:14px;line-height:1.2}
+ #townCard>div:first-child{position:sticky;top:-7px;z-index:2;background:var(--plate);margin:-7px -8px 0;padding:6px 8px 4px}
+ #tcClose{min-width:30px;min-height:30px;padding:2px 8px;font-size:14px}
+ #townCard .kv{font-size:11.5px;line-height:1.2}
+ #townCard .bar{height:4px;margin-top:1px}
+ #townCard button{font-size:11.5px;padding:5px 6px;min-height:0;line-height:1.2}
+ #townCard button small{display:none}
+ #townCard .specs button small{display:block;font-size:9.5px}
+ #townCard small{font-size:10px}
+ #townCard .res{font-size:10.5px}
+ #tcImg{border-radius:6px}
  #toasts{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 128px)}
 }
 </style>
