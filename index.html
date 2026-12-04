@@ -410,55 +410,95 @@ function buildSprites(){
 // Sprite 8×8 karoluk alanı kaplar (karo başına 32 px), dünya ölçeğinde çizilir: yakınlaştıkça şehir büyür.
 const townCache=new Map(),TS=256,TP=32,TOWN_K=1.15;
 function townKey(tw){const o=tw.owner>=0?S.realms[tw.owner]:null;
- return[tw.id,tw.ruin?'r':(o?o.color.join('.'):'x'),tw.market,tw.port?1:0,tw.spec||'',tw.capital?1:0,tw.walls|0,tw.barracks|0,o?o.age:0].join('|')}
+ return[tw.id,tw.ruin?'r':(o?o.color.join('.'):'x'),tw.market,tw.port?1:0,tw.spec||'',tw.capital?1:0,tw.walls|0,tw.barracks|0,o?o.age:0,Math.round((tw.grow||0)*14)].join('|')}
 function townSprite(tw){
  const key=townKey(tw);let c=townCache.get(key);
  if(c){townCache.delete(key);townCache.set(key,c);return c}
  c=buildTownSprite(tw);townCache.set(key,c);while(townCache.size>90)townCache.delete(townCache.keys().next().value);return c}
+// Kara maskesi: karo verisinden çift doğrusal yumuşatılmış kıyı (şehir hiçbir parçasıyla denize taşmaz)
+function townMask(tw){
+ if(tw._mask)return tw._mask;
+ const a=new Float32Array(TS*TS),cv=document.createElement('canvas');cv.width=cv.height=TS;
+ const g=cv.getContext('2d'),d=g.createImageData(TS,TS),L=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&ter[y*W+x]>0?1:0;
+ for(let py=0;py<TS;py++){const wy=tw.y+(py+.5-TS/2)/TP-.5,y0=Math.floor(wy),fy=wy-y0;
+  for(let px=0;px<TS;px++){const wx=tw.x+(px+.5-TS/2)/TP-.5,x0=Math.floor(wx),fx=wx-x0;
+   const v=(L(x0,y0)*(1-fx)+L(x0+1,y0)*fx)*(1-fy)+(L(x0,y0+1)*(1-fx)+L(x0+1,y0+1)*fx)*fy,i=py*TS+px;
+   a[i]=v;d.data[i*4+3]=255*clamp((v-.42)/.16,0,1)}}
+ g.putImageData(d,0,0);return tw._mask={a,cv}}
 function buildTownSprite(tw){
  const c=document.createElement('canvas');c.width=c.height=TS;const g=c.getContext('2d');
  const R=mulberry32(tw.id*7919+11),ruin=tw.ruin,o=tw.owner>=0?S.realms[tw.owner]:null,col=o?o.color:[150,140,120];
  const C=TS/2,rr=townRadius(tw)*TP,lv=ruin?0:tw.walls|0,age=o?o.age:0,TAU=Math.PI*2;
- const land=(px,py)=>{const x=Math.floor(tw.x+(px-C)/TP),y=Math.floor(tw.y+(py-C)/TP);return x>=0&&y>=0&&x<W&&y<H&&ter[y*W+x]>0};
- const g0=R()*TAU,gates=[0,1,2,3].map(k=>g0+k*Math.PI/2+(R()-.5)*.3);
+ const M=townMask(tw),LA=(x,y)=>{x|=0;y|=0;return x<0||y<0||x>=TS||y>=TS?0:M.a[y*TS+x]};
+ const land=(x,y)=>LA(x,y)>.62;
  g.lineJoin='round';g.lineCap='round';
- // 1) çevre tarlaları (tarla kaynağı ve tarım uzmanlığıyla artar)
- if(!ruin){const nf=Math.min(30,5+(tw.res.tarla/5|0)+(tw.spec==='tarim'?12:0)+tw.market*2),FC=[[196,164,96],[176,156,84],[160,146,78],[206,180,112],[150,130,70],[184,170,98]];
-  for(let k=0;k<nf;k++){const a=R()*TAU,d=rr+12+R()*(tw.spec==='tarim'?96:70),px=C+Math.cos(a)*d,py=C+Math.sin(a)*d;
-   const w=14+R()*16,h=8+R()*8,fc=FC[(R()*FC.length)|0];if(d>118||!land(px,py))continue;
+ // ---- sokak ağı (tohumdan; şehir büyüdükçe görünen kısmı genişler, yerleşim değişmez)
+ const segs=[],plaza=8+tw.market*3+(tw.capital?4:0);
+ const run=(a,r0,r1)=>{let r=r0;for(;r<r1;r+=3)if(!land(C+Math.cos(a)*r,C+Math.sin(a)*r))break;return r};
+ const g0=R()*TAU,nRad=4+(R()<.5?1:0),gates=[];
+ for(let k=0;k<nRad;k++){const a=g0+k*TAU/nRad+(R()-.5)*.35,L=run(a,plaza,124);if(L<plaza+18)continue;
+  const b=a+(R()-.5)*.22,m=Math.min(L,plaza+(L-plaza)*.5),x1=C+Math.cos(a)*m,y1=C+Math.sin(a)*m;
+  segs.push({x0:C+Math.cos(a)*plaza,y0:C+Math.sin(a)*plaza,x1,y1,w:4,main:1});
+  const L2=run(b,m,124);segs.push({x0:x1,y0:y1,x1:C+Math.cos(b)*L2,y1:C+Math.sin(b)*L2,w:4,main:1});gates.push({a:(a+b)/2,L:L2})}
+ for(const rg of[30,52,74,96]){const n=Math.max(16,Math.round(rg/3.2)),wob=(a)=>rg*(1+.07*Math.sin(a*3+tw.id)+.04*Math.sin(a*5+tw.id*1.7));let p=null;
+  for(let k=0;k<=n;k++){const a=k/n*TAU,r=wob(a),x=C+Math.cos(a)*r,y=C+Math.sin(a)*r;
+   if(land(x,y)){if(p)segs.push({x0:p[0],y0:p[1],x1:x,y1:y,w:2.6,ring:rg});p=[x,y]}else p=null}
+  if(rg<96){const m=Math.max(3,Math.round(rg/20)),s0=R()*TAU;
+   for(let k=0;k<m;k++){const a=s0+k*TAU/m+(R()-.5)*.4,r1=wob(a),r2=rg+22,x=C+Math.cos(a)*r1,y=C+Math.sin(a)*r1,L=run(a,r1,r2);
+    if(L>r1+8)segs.push({x0:x,y0:y,x1:C+Math.cos(a)*L,y1:C+Math.sin(a)*L,w:2.6})}}}
+ const dseg=(x,y)=>{let best=1e9;for(const s of segs){const dx=s.x1-s.x0,dy=s.y1-s.y0,l=dx*dx+dy*dy||1,t=clamp(((x-s.x0)*dx+(y-s.y0)*dy)/l,0,1),ex=s.x0+dx*t-x,ey=s.y0+dy*t-y,d=Math.sqrt(ex*ex+ey*ey)-s.w/2;if(d<best)best=d}return best};
+ // ---- büyük yapılar için yer ayır
+ const occ=[{x:C,y:C,r:plaza+2}];
+ const free=(x,y,r)=>occ.every(q=>Math.hypot(q.x-x,q.y-y)>q.r+r)&&land(x,y)&&land(x+r*.7,y)&&land(x-r*.7,y)&&land(x,y+r*.7)&&land(x,y-r*.7);
+ const spot=(r,dmin,dmax)=>{for(let k=0;k<120;k++){const a=R()*TAU,d=dmin+R()*Math.max(1,dmax-dmin),x=C+Math.cos(a)*d,y=C+Math.sin(a)*d;if(free(x,y,r)&&dseg(x,y)>r*.75){occ.push({x,y,r});return[x,y]}}return null};
+ const keep=tw.capital&&!ruin?spot(19,plaza+18,Math.max(plaza+24,rr*.6)):null;
+ const bsz=12+(tw.barracks|0)*4,barr=!ruin&&tw.barracks?spot(bsz*1.1,plaza+bsz,Math.max(plaza+bsz+6,rr*.85)):null;
+ const spec=!ruin&&tw.spec?spot(16,plaza+14,Math.max(plaza+20,rr*.8)):null;
+ // ---- ev parselleri: sokak kenarlarına, merkezden dışa doğru sıralı
+ const lots=[];
+ for(const s of segs){const dx=s.x1-s.x0,dy=s.y1-s.y0,l=Math.hypot(dx,dy);if(l<4)continue;const ux=dx/l,uy=dy/l,ang=Math.atan2(dy,dx);
+  for(let t=3;t<l-2;t+=7.6)for(const side of[-1,1])for(const row of[0,1]){const off=s.w/2+4.2+row*7.4,x=s.x0+ux*t-uy*off*side,y=s.y0+uy*t+ux*off*side,d=Math.hypot(x-C,y-C);
+   if(row&&d>70)continue;let wet=false;for(let q=plaza;q<d;q+=3){if(LA(C+(x-C)*q/d,C+(y-C)*q/d)<.5){wet=true;break}}if(wet)continue;lots.push({x,y,a:ang+(R()-.5)*.12,w:5.6+R()*3,h:4.8+R()*2.4,d,k:d+R()*9+row*6})}}
+ lots.sort((p,q)=>p.k-q.k);
+ const gw=tw.grow||0,target=Math.min(170,Math.round((6+gw*112+townUp(tw)*7)*(ruin?.45:1)));
+ const ROOF=[[178,84,56],[192,102,62],[160,74,52],[196,120,74],[170,96,70],[184,92,60]],hs=[],cell=new Map();
+ const near=(x,y)=>{const cx=Math.floor(x/8),cy=Math.floor(y/8);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const L=cell.get((cx+i)+','+(cy+j));if(L)for(const h of L)if(Math.hypot(h.x-x,h.y-y)<6.4)return true}return false};
+ for(const h of lots){if(hs.length>=target)break;if(h.d>rr-2||h.d<plaza+4)continue;const r=Math.max(h.w,h.h)*.5;
+  if(!free(h.x,h.y,r*.9)||dseg(h.x,h.y)<r*.55||near(h.x,h.y))continue;
+  hs.push(h);const kk=Math.floor(h.x/8)+','+Math.floor(h.y/8);(cell.get(kk)||cell.set(kk,[]).get(kk)).push(h);
+  h.c=age>=2&&R()<.3?[120,124,132]:mix(ROOF[(R()*ROOF.length)|0],col,.16);h.cut=R()}
+ // şehrin gerçek sınırı (açıya göre): surlar ve tarlalar bunu izler
+ const NB=72,ext=new Float32Array(NB);
+ for(const h of hs){const b=((Math.round(Math.atan2(h.y-C,h.x-C)/TAU*NB)%NB)+NB)%NB;ext[b]=Math.max(ext[b],h.d+7)}
+ for(const p of occ.slice(1)){const b=((Math.round(Math.atan2(p.y-C,p.x-C)/TAU*NB)%NB)+NB)%NB;ext[b]=Math.max(ext[b],Math.hypot(p.x-C,p.y-C)+p.r+3)}
+ for(let pass=0;pass<4;pass++){const e2=ext.slice();for(let b=0;b<NB;b++)ext[b]=Math.max(e2[b]*.6,(e2[(b+NB-1)%NB]+e2[b]*2+e2[(b+1)%NB])/4)}
+ for(let b=0;b<NB;b++)ext[b]=clamp(Math.max(ext[b],rr*.5,plaza+14),0,112);
+ const EX=(a)=>ext[((Math.round(a/TAU*NB)%NB)+NB)%NB];
+ // 1) çevre tarlaları (surların dışında, yalnızca karada)
+ if(!ruin){const nf=Math.min(34,6+(tw.res.tarla/5|0)+(tw.spec==='tarim'?12:0)+tw.market*2+Math.round((tw.grow||0)*8)),FC=[[196,164,96],[176,156,84],[160,146,78],[206,180,112],[150,130,70],[184,170,98]];
+  for(let k=0;k<nf*3&&k<120;k++){const a=R()*TAU,d=EX(a)+10+R()*(tw.spec==='tarim'?60:42),px=C+Math.cos(a)*d,py=C+Math.sin(a)*d;
+   const w=14+R()*16,h=8+R()*8,fc=FC[(R()*FC.length)|0];if(d>120||LA(px,py)<.85||dseg(px,py)<w*.35)continue;
    g.save();g.translate(px,py);g.rotate(a+(R()-.5)*.5);g.globalAlpha=.72;g.fillStyle=css(fc);g.fillRect(-w/2,-h/2,w,h);
    g.strokeStyle=css(shade(fc,.8));g.lineWidth=.8;for(let y=-h/2+2;y<h/2;y+=2.5){g.beginPath();g.moveTo(-w/2+1,y);g.lineTo(w/2-1,y);g.stroke()}
    g.globalAlpha=1;g.restore()}}
- // 2) şehir zemini
- g.beginPath();for(let k=0;k<=40;k++){const a=k/40*TAU,r=rr*(.97+.06*Math.sin(a*3+tw.id)+.03*Math.sin(a*7+tw.id*.7)),x=C+Math.cos(a)*r,y=C+Math.sin(a)*r;k?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();
- const gr=g.createRadialGradient(C,C,rr*.15,C,C,rr);
- gr.addColorStop(0,ruin?'rgba(92,86,78,.85)':'rgba(220,204,166,.96)');gr.addColorStop(1,ruin?'rgba(80,74,66,.45)':'rgba(196,174,130,.72)');g.fillStyle=gr;g.fill();
- // 3) yollar: meydandan kapılara, büyük şehirde çevre yolu
- g.strokeStyle=ruin?'rgba(130,120,108,.6)':'#e8d9b4';g.lineWidth=4;
- for(const a of gates){g.beginPath();g.moveTo(C,C);g.lineTo(C+Math.cos(a)*(rr+20),C+Math.sin(a)*(rr+20));g.stroke()}
- if(rr>52){g.lineWidth=3;g.beginPath();g.arc(C,C,rr*.56,0,TAU);g.stroke()}
+ // 2) şehir zemini: yalnızca yapılaşmış yerlerin altında
+ {const gc=document.createElement('canvas');gc.width=gc.height=TS;const q=gc.getContext('2d');q.fillStyle=ruin?'#5c564e':'#dccaa0';
+  q.beginPath();q.arc(C,C,plaza+10,0,TAU);q.fill();for(const h of hs){q.beginPath();q.arc(h.x,h.y,9.5,0,TAU);q.fill()}
+  for(const p of occ.slice(1)){q.beginPath();q.arc(p.x,p.y,p.r+5,0,TAU);q.fill()}
+  g.globalAlpha=ruin?.6:.82;g.drawImage(gc,0,0);g.globalAlpha=1}
+ // 3) sokaklar: şehir içinde açık taş yol, ana yollar dışarı toprak yol olarak uzanır
+ const drawSegs=(f,clipR)=>{g.save();g.beginPath();g.arc(C,C,clipR,0,TAU);g.clip();for(const s of segs){if(!f(s))continue;g.lineWidth=s.w;g.beginPath();g.moveTo(s.x0,s.y0);g.lineTo(s.x1,s.y1);g.stroke()}g.restore()};
+ g.strokeStyle=ruin?'rgba(110,100,88,.55)':'rgba(160,128,84,.55)';drawSegs(s=>s.main,124);
+ g.save();g.beginPath();for(let b=0;b<=NB;b++){const a=b/NB*TAU,r=ext[b%NB]+3;b?g.lineTo(C+Math.cos(a)*r,C+Math.sin(a)*r):g.moveTo(C+r,C)}g.clip();
+ g.strokeStyle=ruin?'rgba(130,120,108,.6)':'#ead9b2';drawSegs(()=>true,124);g.restore();
  // 4) meydan + çeşme
- const plaza=8+tw.market*3+(tw.capital?4:0);
  g.fillStyle=ruin?'#7d766a':'#ecdfbd';g.beginPath();g.arc(C,C,plaza,0,TAU);g.fill();g.strokeStyle='rgba(120,96,60,.5)';g.lineWidth=1;g.stroke();
  if(!ruin){g.fillStyle='#8fb6c8';g.beginPath();g.arc(C,C,2.6,0,TAU);g.fill();g.stroke()}
- // yer ayırma: önce büyük yapılar, sonra evler boşluklara
- const occ=[{x:C,y:C,r:plaza+2}];
- const free=(x,y,r)=>occ.every(q=>Math.hypot(q.x-x,q.y-y)>q.r+r)&&land(x,y);
- const nearRoad=(x,y)=>{const a=Math.atan2(y-C,x-C),d0=Math.hypot(x-C,y-C);return gates.some(b=>{const d=Math.abs(((a-b+Math.PI*3)%TAU)-Math.PI);return d<1.2&&Math.sin(d)*d0<4})};
- const spot=(r,dmin,dmax)=>{for(let k=0;k<80;k++){const a=R()*TAU,d=dmin+R()*Math.max(1,dmax-dmin),x=C+Math.cos(a)*d,y=C+Math.sin(a)*d;if(free(x,y,r)&&!nearRoad(x,y)){occ.push({x,y,r});return[x,y]}}return null};
- const keep=tw.capital&&!ruin?spot(19,plaza+18,Math.max(plaza+22,rr*.6)):null;
- const bsz=12+(tw.barracks|0)*4,barr=!ruin&&tw.barracks?spot(bsz*1.1,plaza+bsz,Math.max(plaza+bsz+4,rr*.8)):null;
- const spec=!ruin&&tw.spec?spot(16,plaza+14,Math.max(plaza+18,rr*.78)):null;
- // 5) evler: şehir büyüdükçe çoğalır; geç çağlarda taş/arduvaz çatılar
- const nh=ruin?Math.round(10+townSize(tw)*6):Math.min(120,Math.round(14+townSize(tw)*16));
- const ROOF=[[178,84,56],[192,102,62],[160,74,52],[196,120,74],[170,96,70],[184,92,60]],hs=[];
- for(let k=0;k<nh*4&&hs.length<nh;k++){const a=R()*TAU,d=plaza+4+Math.sqrt(R())*(rr-plaza-7),x=C+Math.cos(a)*d,y=C+Math.sin(a)*d,w=6+R()*5.5,h=5+R()*4,r=Math.max(w,h)*.5;
-  if(!free(x,y,r)||nearRoad(x,y))continue;occ.push({x,y,r:r*.85});
-  hs.push({x,y,w,h,a:a+Math.PI/2+(R()-.5)*.3,c:age>=2&&R()<.3?[120,124,132]:mix(ROOF[(R()*ROOF.length)|0],col,.16),cut:R()})}
+ // 5) evler: geç çağlarda taş/arduvaz çatılar
  hs.sort((p,q)=>p.y-q.y);
  for(const h of hs){g.save();g.translate(h.x,h.y);g.rotate(h.a);
   if(ruin){g.fillStyle='rgba(30,24,18,.55)';g.fillRect(-h.w/2,-h.h/2,h.w,h.h);g.strokeStyle='#9a9284';g.lineWidth=1.3;g.beginPath();g.moveTo(-h.w/2,h.h/2);g.lineTo(-h.w/2,-h.h/2);g.lineTo(h.w*(h.cut-.3),-h.h/2);g.stroke()}
-  else{g.fillStyle='rgba(40,26,14,.32)';g.fillRect(-h.w/2+1.5,-h.h/2+1.7,h.w,h.h);
+  else{g.fillStyle='rgba(40,26,14,.32)';g.fillRect(-h.w/2+1.4,-h.h/2+1.6,h.w,h.h);
    g.fillStyle=css(mix(h.c,[255,240,220],.2));g.fillRect(-h.w/2,-h.h/2,h.w,h.h/2);
    g.fillStyle=css(shade(h.c,.76));g.fillRect(-h.w/2,0,h.w,h.h/2);
    g.strokeStyle='rgba(50,30,16,.8)';g.lineWidth=.7;g.strokeRect(-h.w/2,-h.h/2,h.w,h.h);g.beginPath();g.moveTo(-h.w/2,0);g.lineTo(h.w/2,0);g.stroke()}
@@ -499,14 +539,34 @@ function buildTownSprite(tw){
   for(const[dx,dy]of[[-14,-14],[14,-14],[-14,14],[14,14]]){g.fillStyle='#dacfb2';g.beginPath();g.arc(x+dx,y+dy,5,0,TAU);g.fill();g.stroke();g.fillStyle=css(shade(col,.8));g.beginPath();g.arc(x+dx,y+dy,2.6,0,TAU);g.fill()}
   g.strokeStyle='#2a1d10';g.lineWidth=1.2;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-23);g.stroke();
   g.fillStyle=css(col);g.beginPath();g.moveTo(x,y-23);g.lineTo(x+13,y-20);g.lineTo(x,y-16);g.closePath();g.fill();g.stroke()}
- // 10) değirmenler (tarım havzası ya da geniş tarla)
- if(!ruin&&(tw.spec==='tarim'||tw.res.tarla>45)){const n=tw.spec==='tarim'?3:1;
-  for(let k=0;k<n;k++){const a=R()*TAU,d=rr+22+R()*20,x=C+Math.cos(a)*d,y=C+Math.sin(a)*d;if(d>116||!land(x,y))continue;const b0=R()*Math.PI;
+ // 10) değirmenler: tarım havzası, geniş tarla ya da büyümüş şehir
+ if(!ruin&&(tw.spec==='tarim'||tw.res.tarla>45||(tw.grow||0)>.35)){const n=tw.spec==='tarim'?3:(tw.grow||0)>.75?2:1;let put=0;
+  for(let k=0;k<40&&put<n;k++){const a=R()*TAU,d=EX(a)+14+R()*22,x=C+Math.cos(a)*d,y=C+Math.sin(a)*d;if(d>116||LA(x,y)<.85||dseg(x,y)<6)continue;put++;const b0=R()*Math.PI;
    g.fillStyle='#ebdfc3';g.strokeStyle='#4a3a26';g.lineWidth=1;g.beginPath();g.arc(x,y,4.5,0,TAU);g.fill();g.stroke();
    for(let q=0;q<4;q++){const b=b0+q*Math.PI/2;g.save();g.translate(x,y);g.rotate(b);g.strokeStyle='#5a3d22';g.lineWidth=1.4;g.beginPath();g.moveTo(0,0);g.lineTo(12,0);g.stroke();g.fillStyle='rgba(242,232,212,.92)';g.fillRect(4,-.4,8,3.2);g.restore()}}}
+ // 12) surlar: şehrin sınırını izler, kıyıya gelince burçla biter, yolların geçtiği yerde kapı
+ if(lv){const P=[],ok=[],gate=new Uint8Array(NB);
+  for(let b=0;b<NB;b++){const a=b/NB*TAU,r=ext[b]+(lv===1?3:5);P.push([C+Math.cos(a)*r,C+Math.sin(a)*r]);ok.push(LA(P[b][0],P[b][1])>.5)}
+  for(const gt of gates){const b=((Math.round(gt.a/TAU*NB)%NB)+NB)%NB;if(gt.L>ext[b])gate[b]=1}
+  const runs=[];{let s0=-1;for(let b=0;b<NB;b++)if(!ok[b]||gate[b]){s0=b;break}
+   if(s0<0)runs.push({pts:[...P,P[0]],closed:true});
+   else{let cur=null;for(let k=1;k<=NB;k++){const b=(s0+k)%NB;if(ok[b]&&!gate[b]){if(!cur){cur={pts:[],b0:b}}cur.pts.push(P[b])}else if(cur){cur.b1=b;runs.push(cur);cur=null}}if(cur)runs.push(cur)}}
+  const stroke=(pts,w,c,dash)=>{g.strokeStyle=c;g.lineWidth=w;if(dash)g.setLineDash(dash);g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();g.setLineDash([])};
+  const tower=(x,y,tr)=>{g.fillStyle='rgba(40,26,14,.35)';g.beginPath();g.arc(x+1.5,y+2,tr,0,TAU);g.fill();
+   g.fillStyle='#ded3b5';g.strokeStyle='#3e3428';g.lineWidth=1.3;g.beginPath();g.arc(x,y,tr,0,TAU);g.fill();g.stroke();
+   g.fillStyle=lv===3?css(shade(col,.75)):'#9c8f72';g.beginPath();g.arc(x,y,tr*.5,0,TAU);g.fill()};
+  if(lv===3){const mo=[];for(let b=0;b<NB;b++){const a=b/NB*TAU,r=ext[b]+17,x=C+Math.cos(a)*r,y=C+Math.sin(a)*r;if(LA(x,y)>.7)mo.push([x,y]);else{if(mo.length>1)stroke(mo,6,'rgba(70,112,132,.8)');mo.length=0}}if(mo.length>1)stroke(mo,6,'rgba(70,112,132,.8)')}
+  for(const r of runs){if(r.pts.length<2)continue;
+   if(lv===1){stroke(r.pts,4.5,'#5a3c20');stroke(r.pts,3,'#a07a4c',[2,1.3]);
+    for(const p of[r.pts[0],r.pts[r.pts.length-1]]){g.fillStyle='#7a5530';g.strokeStyle='#3a2512';g.lineWidth=1;g.fillRect(p[0]-3,p[1]-3,6,6);g.strokeRect(p[0]-3,p[1]-3,6,6)}}
+   else{const th=lv===3?9:7;stroke(r.pts,th+2.5,'#4a4034');stroke(r.pts,th,'#d2c7a9');stroke(r.pts,1.2,'rgba(90,80,64,.7)',[2.5,2]);
+    const tr=lv===3?7:5.5,gap=lv===3?24:32;let acc=gap*.5;for(let i=1;i<r.pts.length-1;i++){acc+=Math.hypot(r.pts[i][0]-r.pts[i-1][0],r.pts[i][1]-r.pts[i-1][1]);if(acc>=gap){acc=0;tower(r.pts[i][0],r.pts[i][1],tr)}}
+    if(!r.closed){tower(...r.pts[0],tr+.5);tower(...r.pts[r.pts.length-1],tr+.5)}}}}
+ // kıyı kırpması: bu noktaya kadar çizilen her şey yalnızca karada kalır
+ g.globalCompositeOperation='destination-in';g.drawImage(M.cv,0,0);g.globalCompositeOperation='source-over';
  // 11) liman: kıyıdan denize iskele ve gemiler
  if(tw.port&&tw.pdir!=null){const a=tw.pdir;let d0=rr*.6;
-  for(let d=rr*.4;d<rr+50;d+=2){if(!land(C+Math.cos(a)*d,C+Math.sin(a)*d)){d0=d;break}}
+  for(let d=4;d<124;d+=2){if(LA(C+Math.cos(a)*d,C+Math.sin(a)*d)<.5){d0=d;break}}
   g.save();g.translate(C,C);g.rotate(a);g.strokeStyle='#3e2a18';g.lineWidth=1;
   g.fillStyle=ruin?'#5a4a3a':'#8a6440';g.fillRect(d0-6,-3,32,6);g.strokeRect(d0-6,-3,32,6);g.fillRect(d0+20,-13,5,26);g.strokeRect(d0+20,-13,5,26);
   for(let x=d0-4;x<d0+26;x+=3){g.beginPath();g.moveTo(x,-3);g.lineTo(x,3);g.stroke()}
@@ -515,24 +575,6 @@ function buildTownSprite(tw){
    g.fillStyle='#6b4a2c';g.strokeStyle='#2a1a0c';g.lineWidth=.8;g.beginPath();g.moveTo(-9,0);g.quadraticCurveTo(-6,-4.2,4,-3.6);g.lineTo(10,0);g.lineTo(4,3.6);g.quadraticCurveTo(-6,4.2,-9,0);g.closePath();g.fill();g.stroke();
    g.fillStyle=css(mix(col,[255,255,255],.35));g.fillRect(-2,-6.5,5,13);g.strokeRect(-2,-6.5,5,13);g.restore()}
   g.restore()}
- // 12) surlar: 1 ahşap çit · 2 taş sur ve burçlar · 3 hendekli burçlu kale
- if(lv){const wr=rr+5,gw=lv===1?.13:.17;
-  const gs=gates.map(a=>((a%TAU)+TAU)%TAU).sort((p,q)=>p-q);
-  const arcs=fn=>{for(let k=0;k<gs.length;k++){const a0=gs[k]+gw,a1=(k+1<gs.length?gs[k+1]:gs[0]+TAU)-gw;fn(a0,a1)}};
-  if(lv===1){arcs((a0,a1)=>{g.strokeStyle='#5a3c20';g.lineWidth=4.5;g.beginPath();g.arc(C,C,wr,a0,a1);g.stroke();
-    g.strokeStyle='#a07a4c';g.lineWidth=3;g.setLineDash([2,1.3]);g.beginPath();g.arc(C,C,wr,a0,a1);g.stroke();g.setLineDash([])});
-   for(const a of gates){const x=C+Math.cos(a)*wr,y=C+Math.sin(a)*wr;g.fillStyle='#7a5530';g.strokeStyle='#3a2512';g.lineWidth=1;g.fillRect(x-3,y-3,6,6);g.strokeRect(x-3,y-3,6,6)}}
-  else{const th=lv===3?9:7;
-   if(lv===3){g.strokeStyle='rgba(70,112,132,.8)';g.lineWidth=6;g.beginPath();g.arc(C,C,wr+12,0,TAU);g.stroke();g.strokeStyle='rgba(30,50,60,.45)';g.lineWidth=1;g.stroke()}
-   arcs((a0,a1)=>{g.strokeStyle='#4a4034';g.lineWidth=th+2.5;g.beginPath();g.arc(C,C,wr,a0,a1);g.stroke();g.strokeStyle='#d2c7a9';g.lineWidth=th;g.stroke();
-    g.strokeStyle='rgba(90,80,64,.7)';g.lineWidth=1.2;g.setLineDash([2.5,2]);g.beginPath();g.arc(C,C,wr+th*.28,a0,a1);g.stroke();g.setLineDash([])});
-   const nt=lv===3?12:8,tr=lv===3?7:5.5;
-   for(let k=0;k<nt;k++){const a=g0+(k+.5)/nt*TAU,x=C+Math.cos(a)*wr,y=C+Math.sin(a)*wr;
-    g.fillStyle='rgba(40,26,14,.35)';g.beginPath();g.arc(x+1.5,y+2,tr,0,TAU);g.fill();
-    g.fillStyle='#ded3b5';g.strokeStyle='#3e3428';g.lineWidth=1.3;g.beginPath();g.arc(x,y,tr,0,TAU);g.fill();g.stroke();
-    g.fillStyle=lv===3?css(shade(col,.75)):'#9c8f72';g.beginPath();g.arc(x,y,tr*.5,0,TAU);g.fill()}
-   for(const a of gates){const x=C+Math.cos(a)*wr,y=C+Math.sin(a)*wr;g.save();g.translate(x,y);g.rotate(a);
-    g.fillStyle='#d8cdaf';g.strokeStyle='#3e3428';g.lineWidth=1.3;g.fillRect(-6,-10,12,6);g.strokeRect(-6,-10,12,6);g.fillRect(-6,4,12,6);g.strokeRect(-6,4,12,6);g.restore()}}}
  // 13) harabe: kararmış yangın izleri
  if(ruin)for(let k=0;k<6;k++){const a=R()*TAU,d=R()*rr*.8;g.fillStyle='rgba(20,14,8,.35)';g.beginPath();g.arc(C+Math.cos(a)*d,C+Math.sin(a)*d,4+R()*7,0,TAU);g.fill()}
  return c}
@@ -567,7 +609,7 @@ function newGame(){
 }
 function claimDisk(r,t,rad){const cx=tx(t),cy=ty(t);for(let j=-rad;j<=rad;j++)for(let i=-rad;i<=rad;i++){if(i*i+j*j>rad*rad+1)continue;const x=cx+i,y=cy+j;if(x<1||y<1||x>=W-1||y>=H-1)continue;const q=y*W+x;if(owner[q]===-1)capture(q,r.id)}}
 function makeTown(r,t,capital){const tw={id:S.towns.length,t,x:tx(t)+.5,y:ty(t)+.5,owner:r.id,ruin:false,capital,market:0,port:false,name:capital?r.name:townName(),earned:0,active:0,cool:20+rnd()*40,
-  walls:0,barracks:0,pdir:seaDir(t),siege:0,siegeT:-999,spec:null,res:townRes(t),loy:capital?100:70,orig:r.id};
+  walls:0,barracks:0,pdir:seaDir(t),grow:capital?.3:.08,siege:0,siegeT:-999,spec:null,res:townRes(t),loy:capital?100:70,orig:r.id};
  S.towns.push(tw);townAt[t]=tw.id;const R=4;for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const x=tw.x-.5+i,y=tw.y-.5+j;if(x<0||y<0||x>=W||y>=H||i*i+j*j>R*R)continue;townDef[y*W+x]=tw.id+1}
  if(capital&&r.kind!=='minor')r.capital=tw.id;return tw}
 function refreshTowns(){for(const r of S.realms){r.nTowns=0;r.townCap=0;r.mineGold=0;r.knowRate=0}
@@ -586,9 +628,13 @@ function seaDir(t){const x0=tx(t),y0=ty(t);let sx=0,sy=0,n=0;
  for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){const x=x0+i,y=y0+j;if(x<0||y<0||x>=W||y>=H||i*i+j*j>36)continue;if(!ter[y*W+x]&&isSea[y*W+x]){sx+=i;sy+=j;n++}}
  return n>2?Math.atan2(sy,sx):null}
 // şehir büyüklüğü: yükseltmeler büyüdükçe şehir görselde de büyür
-function townSize(tw){return(tw.capital?1.6:0)+tw.market*.8+(tw.port?.4:0)+(tw.spec?.8:0)+(tw.barracks|0)*.3+(tw.walls|0)*.2+((tw.owner>=0&&S.realms[tw.owner]?.age)||0)*.4}
-function townRadius(tw){return 1.1+Math.min(2.1,townSize(tw)*.36)}
+function townSize(tw){return(tw.capital?1.6:0)+tw.market*.8+(tw.port?.4:0)+(tw.spec?.8:0)+(tw.barracks|0)*.3+(tw.walls|0)*.2+((tw.owner>=0&&S.realms[tw.owner]?.age)||0)*.4+(tw.grow||0)*2.6}
+function townUp(tw){return(tw.capital?1.6:0)+tw.market*.8+(tw.port?.4:0)+(tw.spec?.8:0)+(tw.barracks|0)*.3+(tw.walls|0)*.2+((tw.owner>=0&&S.realms[tw.owner]?.age)||0)*.4}
+function townRadius(tw){return .75+(tw.grow||0)*1.75+Math.min(.9,townUp(tw)*.18)}
 function buildFx(tw){if(S)S.floats.push({x:tw.x,y:tw.y,text:'',life:1.4,fx:'build'})}
+// şehir büyümesi: sahibinin nüfusu dolu oldukça şehir yavaşça genişler (pazar, başkent ve liman hızlandırır)
+function stepGrowth(){for(const tw of S.towns){if(tw.ruin||tw.owner<0)continue;const r=S.realms[tw.owner];if(!r||!r.alive)continue;
+ tw.grow=Math.min(1,(tw.grow||0)+(.0014+tw.market*.0009+(tw.capital?.0012:0)+(tw.port?.0006:0))*(.5+clamp(r.pop/Math.max(1,maxPop(r)),0,1)))}}
 function restoreTown(r,tw){tw.ruin=false;tw.active=0;tw.siege=0;tw.loy=tw.orig===r.id?80:30;refreshTowns()}
 function workingTowns(r){return S.towns.filter(tw=>tw.owner===r.id&&!tw.ruin)}
 function foundCost(r){const i=r.nTowns;if(i<=1)return 750;if(i<=9)return 3000+1500*(i-2);return Math.round(15000*Math.pow(1.2,i-9))}
@@ -604,7 +650,7 @@ function capture(t,id){
  if(p>=0){const pr=S.realms[p];pr.tiles--;pr.cap-=cap[t];pr.lost++}
  owner[t]=id;const nr=S.realms[id];nr.tiles++;nr.cap+=cap[t];ownDirty=true;
  const ti=townAt[t];
- if(ti>=0){const tw=S.towns[ti];if(tw.owner!==id){const was=!tw.ruin;tw.ruin=true;tw.owner=id;tw.active=0;tw.walls=false;tw.siege=0;refreshTowns();
+ if(ti>=0){const tw=S.towns[ti];if(tw.owner!==id){const was=!tw.ruin;tw.ruin=true;tw.grow=(tw.grow||0)*.6;tw.owner=id;tw.active=0;tw.walls=false;tw.siege=0;refreshTowns();
    if(was&&p>=0){
     for(const a of S.attacks){if(a.att===p)a.mor-=.2;else if(a.att===id)a.mor=Math.min(1.5,a.mor+.12)}
     if(p===S.player?.id)toast(`${tw.name} düştü! ${nr.name} şehri yağmaladı.`,'bad',tw);
@@ -940,7 +986,7 @@ function step(){
  for(const a of S.attacks)a.mor-=Math.min(.004,S.realms[a.att].lost*.0003);
  for(const r of S.realms)r.lost=0;
  stepFleets();stepBlocks();stepTrade();stepSiege();
- if(S.tick%10===0){stepLoyalty();stepAges();stepMercs()}
+ if(S.tick%10===0){stepLoyalty();stepAges();stepMercs();stepGrowth()}
  if(S.tick%20===0){computeAdj();computeSupply()}
  const th=DIFF[opts.diff].think;
  for(const r of S.realms)if(r.alive&&r.kind==='ai'&&(S.tick+r.think)%th===0)aiStep(r);
