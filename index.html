@@ -77,7 +77,13 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
 .toast.bad{border-color:rgba(226,106,85,.65)}
 .toast button{padding:0 5px;font-size:11px;line-height:1.4;flex-shrink:0}
 @keyframes fin{from{opacity:0;transform:translateY(6px)}}
-#ctx{position:fixed;min-width:200px;padding:6px;display:flex;flex-direction:column;gap:4px;z-index:5}
+#ctx{position:fixed;min-width:200px;max-width:min(380px,94vw);max-height:76vh;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:4px;z-index:5}
+#ctx .tdone{color:var(--gold2);font-size:12px;padding:3px 6px}#ctx .tlock{color:var(--dim);font-size:12px;padding:3px 6px}#ctx .tdone small,#ctx .tlock small{color:var(--dim)}
+#ageCard{cursor:pointer}#ageCard.glow{box-shadow:0 0 0 2px var(--gold),0 0 14px rgba(232,178,64,.55)}
+.quests{text-align:left;font-size:12px;display:flex;flex-direction:column;gap:2px;margin:6px 0}.quests .ok{color:var(--gold2)}
+#menuQuests .quests{background:rgba(0,0,0,.18);border-radius:8px;padding:6px 8px}
+.slot{display:flex;gap:8px;align-items:center;text-align:left}.slot>div{flex:1}.slot small{display:block;color:var(--dim);font-size:11px}
+#verTxt{color:var(--dim);font-size:11px;text-align:center;margin-top:4px}
 #ctx h4{margin:3px 5px 5px;font-size:15px;font-family:var(--serif);font-weight:600}
 #ctx h4 small{display:block;color:var(--dim);font-family:system-ui;font-size:11px;font-weight:400;margin-top:2px}
 #ctx button{text-align:left}#ctx button small{color:var(--dim);float:right;margin-left:10px}
@@ -153,7 +159,12 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
    <div class="seg" id="diffRow"><button data-d="easy">Kolay</button><button data-d="normal" class="on">Normal</button><button data-d="hard">Zor</button></div></div>
   <div class="row"><span>Rakip beylikler</span><button data-k="ai" data-v="-1">−</button><b id="aiN">12</b><button data-k="ai" data-v="1">+</button></div>
   <div class="row"><span>Küçük topluluklar</span><button data-k="min" data-v="-10">−</button><b id="minN">40</b><button data-k="min" data-v="10">+</button></div>
+  <div><div class="lbl" style="margin-bottom:5px">Senaryo</div>
+   <div class="seg" id="scenRow"><button data-s="serbest" class="on">Serbest</button><button data-s="kucuk">Küçük</button><button data-s="kusatma">Kuşatma</button><button data-s="sure">Süreli</button></div><small id="scenD" style="color:var(--dim);font-size:12px;display:block;margin-top:4px">Klasik oyun: haritanın yarısını al.</small></div>
+  <button id="contBtn" class="primary" hidden>▶ Devam et<small id="contInfo" style="display:block;font-size:11px;opacity:.8"></small></button>
   <button id="start" class="primary">Oyunu başlat</button>
+  <button id="loadBtn" hidden>📂 Kayıtlı oyunlar</button>
+  <div id="menuQuests"></div>
   <button id="devBtn">🛠 Geliştirici modu</button>
   <details><summary>Nasıl oynanır</summary><ol>
    <li>Haritada boş bir toprağa dokun: beyliğin orada kurulur.</li>
@@ -172,6 +183,14 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
    <li><b>Ordu birleştirme:</b> savaştaki tümenine yardım için ikinci tümene dokun, sonra savaşa dokun: ordular birleşip birlikte çarpışır, savaş bitince yine ayrı tümen olur. Düşman toprağında tümenler yavaş yürür; kendi toprağına geri çağrılınca hızlanır.</li>
    <li><b>Kısayollar:</b> şehrine iki kez hızlıca dokun: hızlı tümen. Tümeni başka bir tümenin üstüne sürükle: birleşir. Tümen kartında 🔗 yakındakileri toplar, 🏠 eve döndürür.</li>
    <li><b>Kıdem:</b> savaş kazanan tümen ★ alır (en çok 3), her yıldız %15 güç. <b>Ganimet:</b> alınan şehirden altın. <b>🎁 Hazine:</b> sandığı toprağına kat ya da tümen gönder.</li>
+   <li><b>💾 Kayıt:</b> oyun 45 saniyede bir kendiliğinden kaydedilir; ana menüde ▶ Devam et. Duraklat menüsünden 3 ayrı yere kaydedebilir, müziği ve efektleri açıp kapatabilirsin.</li>
+   <li><b>🤝 Diplomasi:</b> komşuya basılı tut: ittifak öner, ateşkes satın al. Müttefikler ortak düşmana birlikte yürür. İttifak bozmak itibarını düşürür, düşük itibar teklifleri zorlaştırır.</li>
+   <li><b>🎖 Komutan:</b> tümen kartında 🎖 ile komutan ata: Kuşatmacı, Akıncı ya da Savunmacı. Zafer kazandıkça seviye atlar, tümen yok olursa düşer.</li>
+   <li><b>⛵ Deniz çıkarması:</b> tümene dokun, sonra denizin ötesindeki bir yere dokun: tümen gemiye biner, karşı kıyıya tümen olarak çıkar ve hedefe yürür.</li>
+   <li><b>🕵 Casusluk:</b> düşman şehrine basılı tut: casus gönder (savunmayı gör), ambarları yak ya da isyan kışkırt. Yakalanırsan savaş çıkar.</li>
+   <li><b>🌧 Hava:</b> yağmur okları zayıflatır ve savaşları yavaşlatır, kar orduları yavaşlatıp kuşatmayı uzatır, siste uzaktaki düşman tümenleri görünmez.</li>
+   <li><b>📜 Bilgi ağacı:</b> sol üstteki çağ kartına dokun. Bilgi puanıyla askerî, ekonomi ve inşaat dallarında 9 gelişme araştır.</li>
+   <li><b>📅 Günlük görevler:</b> her gün 3 yeni görev; hepsini bitirirsen seri büyür, ödüller artar. <b>Senaryolar:</b> menüden Küçük beylik, Kuşatılmış başkent ya da 50 dakikada imparatorluk seç.</li>
    <li><b>Olaylar ve şenlik:</b> ara sıra karar kartı çıkar. Şehir panelinde 🎉 Şenlik nüfusu hızlandırır. Komşuya basılı tut → 💰 Haraç iste (en az ×1,8 güç). Duraklat menüsünde 🏆 başarımlar, geceleri şehir ışıkları.</li>
    <li><b>Ordu kontrolü:</b> sol üstteki cephe satırındaki ✋ düğmesi saldırıyı ya da kuşatmayı durdurur; ordu cephede tümen olarak toplanır. Bir şehri alınca ordun şehirde durup yeni emrini bekler.</li>
    <li><b>Sınır garnizonu:</b> komşu beyliğin toprağına basılı tut → “Sınır garnizonu kur”. Askerler o sınır boyunca yayılır, yalnızca savunur: saldıran düşmanı yavaşlatır ve sınırdaki meydan savaşlarına katılır. Karşılıklı saldıran iki ordu karşılaşınca meydan savaşı başlar.</li>
@@ -183,6 +202,7 @@ button.primary{background:linear-gradient(180deg,#f0c56c,#c9963c);color:#22180a;
    <li><b>Çağlar:</b> şehirler bilgi üretir. Sultanlık ve İmparatorluk yeni güçler açar.</li>
    <li>S: hız · Boşluk basılı: çıplak harita · Esc: kapat / menü</li>
   </ol></details>
+  <div id="verTxt"></div>
  </div>
  <div id="maps" class="plate">
   <div id="mapTitle"></div>
@@ -317,7 +337,7 @@ async function loadMap(id){
    cap[t]=BCAP[b]*clamp(1.15-e/2600,.25,1.15)*(rv?1.25:1);
   }else{ter[t]=0;isSea[t]=lk*2<=F*F?1:0;elevT[t]=0}
  }
- MAP={id,meta:M,w,h,F,elevHi,bioHi,landHi,lakeHi,rivHi};decoCache.clear();
+ MAP={id,meta:M,w,h,F,elevHi,bioHi,landHi,lakeHi,rivHi};decoCache.clear();MAP.comp=landComp();
  resetOwners();
  buildTextures();
  buildPeaks();
@@ -669,14 +689,14 @@ function maxPop(r){return(600+r.cap+r.townCap)*(r.age>=2?1.1:1)}
 function key(a,b){return a<b?a+','+b:b+','+a}
 function hostile(a,b){return a>=0&&b>=0&&(S.wars.get(key(a,b))||0)>S.time}
 function setWar(a,b){if(a>=0&&b>=0)S.wars.set(key(a,b),S.time+60)}
-function hasPact(a,b){return a>=0&&b>=0&&(S.pacts.get(key(a,b))||0)>S.time}
+function hasPact(a,b){return a>=0&&b>=0&&((S.pacts.get(key(a,b))||0)>S.time||allied(a,b))}
 function pactLeft(a,b){return Math.max(0,(S.pacts.get(key(a,b))||0)-S.time)}
 function realmName(o){return o===-1?'Sahipsiz topraklar':o===-2?'Deniz':S.realms[o].name}
 function goodSpot(t){return owner[t]===-1&&ter[t]!==BIO.DESERT&&ter[t]!==BIO.SNOW&&elevT[t]<1700&&cap[t]>9}
 
 function newGame(){
  resetOwners();townCache.clear();
- S={time:0,tick:0,phase:'pick',speed:1,paused:false,realms:[],towns:[],attacks:[],caravans:[],fleets:[],floats:[],arrows:[],wars:new Map(),pacts:new Map(),routes:new Map(),adj:[],player:null,mode:null,over:false,season:0,blocks:[],plT:-99,divs:[],divSeq:0,selDiv:null,battles:[],btSeq:0,bgar:[],bgSeq:0,chests:[],stats:{towns:0,wins:0,chests:0},ach:{}};
+ S={time:0,tick:0,phase:'pick',speed:1,paused:false,realms:[],towns:[],attacks:[],caravans:[],fleets:[],floats:[],arrows:[],wars:new Map(),pacts:new Map(),routes:new Map(),adj:[],player:null,mode:null,over:false,season:0,blocks:[],plT:-99,divs:[],divSeq:0,selDiv:null,battles:[],btSeq:0,bgar:[],bgSeq:0,chests:[],stats:{towns:0,wins:0,chests:0},ach:{}};ensureNew();S.scen=opts.scen||'serbest';
  const spawns=[];
  const far=(t,d)=>spawns.every(s=>{const dx=tx(s)-tx(t),dy=ty(s)-ty(t);return dx*dx+dy*dy>=d*d});
  const findSpot=(minD)=>{for(let k=0;k<6000;k++){const t=(rnd()*N)|0;if(goodSpot(t)&&far(t,minD))return t;if(k%1000===999)minD*=.82}return -1};
@@ -703,7 +723,7 @@ function townRes(t){const x0=tx(t),y0=ty(t),r={orman:0,dag:0,kiyi:0,tarla:0};
  for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){if(i*i+j*j>27)continue;const x=x0+i,y=y0+j;if(x<0||y<0||x>=W||y>=H)continue;const q=y*W+x,b=ter[q];
   if(!b){r.kiyi++;continue}if(b===BIO.WOOD||b===BIO.FOREST)r.orman++;if(b===BIO.SNOW||elevT[q]>1500)r.dag++;else if(b===BIO.FARM||b===BIO.GRASS)r.tarla++}
  return r}
-function wallUpCost(tw){return mc(tw,Math.round(wallCost(tw)*WALL_COSTK[Math.min(2,tw.walls|0)]))}
+function wallUpCost(tw){return Math.round(mc(tw,Math.round(wallCost(tw)*WALL_COSTK[Math.min(2,tw.walls|0)]))*insK(tw,1))}
 function wallCost(tw){return Math.round(1800*(1-Math.min(.5,tw.res.orman/80)))}
 // şehrin denize bakan yönü (liman çizimi için); yoksa null
 function seaDir(t){const x0=tx(t),y0=ty(t);let sx=0,sy=0,n=0;
@@ -713,7 +733,7 @@ function seaDir(t){const x0=tx(t),y0=ty(t);let sx=0,sy=0,n=0;
 function townSize(tw){return(tw.capital?1.6:0)+tw.market*.8+(tw.port?.4:0)+(tw.spec?.8:0)+(tw.barracks|0)*.3+(tw.walls|0)*.2+((tw.owner>=0&&S.realms[tw.owner]?.age)||0)*.4+(tw.grow||0)*2.6}
 function townUp(tw){return(tw.capital?1.6:0)+tw.market*.8+(tw.port?.4:0)+(tw.spec?.8:0)+(tw.barracks|0)*.3+(tw.walls|0)*.2+((tw.owner>=0&&S.realms[tw.owner]?.age)||0)*.4}
 function townRadius(tw){const f=megaFar(tw);return .75+Math.min(f?Math.max(2.7,(f-1)/1.75):2.7,tw.grow||0)*1.75+Math.min(.9,townUp(tw)*.18)}
-function buildFx(tw){if(S)S.floats.push({x:tw.x,y:tw.y,text:'',life:1.4,fx:'build'})}
+function buildFx(tw){if(S&&tw.owner===S.player?.id)SND.play('build');if(S)S.floats.push({x:tw.x,y:tw.y,text:'',life:1.4,fx:'build'})}
 // şehir büyümesi: sahibinin nüfusu dolu oldukça şehir yavaşça genişler (pazar, başkent ve liman hızlandırır)
 function stepGrowth(){for(const tw of S.towns){if(tw.ruin||tw.owner<0||(tw.grow||0)>=1)continue;const r=S.realms[tw.owner];if(!r||!r.alive)continue;
  tw.grow=Math.min(1,(tw.grow||0)+(.0007+tw.market*.0005+(tw.capital?.0006:0)+(tw.port?.0003:0))*(.5+clamp(r.pop/Math.max(1,maxPop(r)),0,1)))}}
@@ -724,7 +744,7 @@ function foundCost(r){return 750}
 function aiFoundGate(r){const i=r.nTowns;if(i<=1)return 750;if(i<=9)return 3000+1500*(i-2);return Math.round(15000*Math.pow(1.2,i-9))}
 // evler: şehri büyütür; ilk evler ucuz, şehir büyüdükçe pahalanır
 const HOUSE_GROW=.07;
-function houseCost(tw){const h=tw.houses|0;return mc(tw,Math.min(500,Math.round(60+h*40+h*h*3)))}
+function houseCost(tw){const h=tw.houses|0;return Math.round(mc(tw,Math.min(500,Math.round(60+h*40+h*h*3)))*insK(tw,2))}
 function addHouses(r,tw){const c=houseCost(tw);if(r.gold<c||tw.ruin)return false;r.gold-=c;tw.grow=(tw.grow||0)+HOUSE_GROW;tw.houses=(tw.houses|0)+1;refreshTowns();buildFx(tw);return true}
 function canFoundAt(t){if(!ter[t])return false;const x=tx(t)+.5,y=ty(t)+.5;
  for(const tw of S.towns){const d=Math.hypot(tw.x-x,tw.y-y);if(!tw.ruin&&d<9)return false;if(tw.ruin&&d<3)return false}return true}
@@ -736,14 +756,14 @@ function found(r,t){const c=foundCost(r);if(r.gold<c)return false;r.gold-=c;make
 function capture(t,id){
  const p=owner[t];if(p===id)return;
  if(p>=0){const pr=S.realms[p];pr.tiles--;pr.cap-=cap[t];pr.lost++}
- owner[t]=id;const nr=S.realms[id];nr.tiles++;nr.cap+=cap[t];ownDirty=true;
+ owner[t]=id;const nr=S.realms[id];nr.tiles++;if(nr.kind==='player'&&S.phase==='play')Q.add('tiles',1);nr.cap+=cap[t];ownDirty=true;
  const ti=townAt[t];
  if(ti>=0){const tw=S.towns[ti];if(tw.owner!==id){const was=!tw.ruin;tw.ruin=true;tw.guard=0;tw.sg=null;tw.grow=(tw.grow||0)*.6;tw.owner=id;tw.active=0;tw.walls=false;tw.siege=0;if(tw.cw){tw.cw.hp=0;cwBuild(tw)}refreshTowns();
    if(was&&p>=0){
     for(const a of S.attacks){if(a.att===p)a.mor-=.2;else if(a.att===id)a.mor=Math.min(1.5,a.mor+.12)}
-    if(p===S.player?.id)toast(`${tw.name} düştü! ${nr.name} şehri yağmaladı.`,'bad',tw);
+    if(p===S.player?.id){toast(`${tw.name} düştü! ${nr.name} şehri yağmaladı.`,'bad',tw);SND.play('lose')}
     const pr=S.realms[p],lg=Math.round(150+pr.gold*.2);pr.gold=Math.max(0,pr.gold-lg);nr.gold+=lg;
-    if(id===S.player?.id){S.stats.towns++;S.floats.push({x:tw.x,y:tw.y-1,text:'💰 ganimet +'+fmt(lg),life:2.2});toast(`${tw.name} ele geçirildi: ${fmt(lg)} altın ganimet. Dokunup onarabilirsin.`,'',tw)}
+    if(id===S.player?.id){S.stats.towns++;Q.add('towns',1);SND.play('fanfare');S.floats.push({x:tw.x,y:tw.y-1,text:'💰 ganimet +'+fmt(lg),life:2.2});toast(`${tw.name} ele geçirildi: ${fmt(lg)} altın ganimet. Dokunup onarabilirsin.`,'',tw)}
    }}}
  if(p>=0){const pr=S.realms[p];if(pr.alive&&(pr.tiles<=0||(pr.nTowns===0&&pr.tiles<80)))absorb(pr,nr)}
  // toprak bütünlüğü: içeride kalan tek karoluk boş ya da düşman parçası kendiliğinden katılır
@@ -780,7 +800,7 @@ function seasonMul(t){const s=S.season;
  if(s===1)return ter[t]===BIO.DESERT?1.8:ter[t]===BIO.SHRUB?1.25:1;
  return 1}
 function tileCost(att,tgt,t){
- const tc=(cost[t]||1)*seasonMul(t);
+ const tc=(cost[t]||1)*seasonMul(t)*wxCost();
  if(tgt<0)return 6*tc;
  const e=S.realms[tgt];let c=tc*(6+.6*e.pop/Math.max(1,e.tiles));
  const td=townDef[t];if(td){const tw=S.towns[td-1];if(!tw.ruin&&tw.owner===tgt){c*=2.2;if(tw.spec==='garnizon')c*=1.5;if(tw.walls)c*=(S.realms[att]?.age||0)<2?WALL_DEF[tw.walls|0]:(tw.walls|0)>=3?1.2:1;if(tw.barracks)c*=1+.25*tw.barracks}}
@@ -856,9 +876,9 @@ function haltAttack(a,x,y){const r=S.realms[a.att];if(a.tgt<0){endAttack(a);retu
   if(x==null||owner[(y|0)*W+(x|0)]!==a.att){let best=null;for(const c of a.cands){const cx=c%W;for(const q of[cx>0?c-1:-1,cx<W-1?c+1:-1,c-W,c+W])if(q>=0&&q<N&&owner[q]===a.att){best=q;break}if(best!=null)break}
    if(best!=null){x=tx(best)+.5;y=ty(best)+.5}else{endAttack(a);return null}}}
  const n=Math.floor(a.troops);a.troops=0;a.merc=0;const i=S.attacks.indexOf(a);if(i>=0)S.attacks.splice(i,1);
- if(n<1)return null;const d=makeDiv(r,x,y,n);d.f=1;return d}
+ if(n<1)return null;const d=makeDiv(r,x,y,n);d.f=1;d.cmd=a.cmd||null;d.vet=a.vet|0;return d}
 function endAttack(a){const r=S.realms[a.att],m=Math.min(a.merc||0,a.troops);
- if(r.alive){if(a.fromDiv&&r===S.player&&a.troops-m>=40)reformDiv(a,a.troops-m);else r.pop+=a.troops-m;r.merc+=m}a.troops=0;a.merc=0;const i=S.attacks.indexOf(a);if(i>=0)S.attacks.splice(i,1)}
+ if(r.alive){if(a.fromDiv&&r===S.player&&a.troops-m>=40)reformDiv(a,a.troops-m);else{r.pop+=a.troops-m;if(a.cmd&&a.troops-m<40)cmdFall(a.cmd,a.att)}r.merc+=m}a.troops=0;a.merc=0;const i=S.attacks.indexOf(a);if(i>=0)S.attacks.splice(i,1)}
 // ================================================================ tümenler
 // Düşman beyliğe ve şehirlerine yalnızca tümenle saldırılır; boş topraklara tümensiz de yayılınabilir.
 const DIV_SPD=.13,DIV_MIN=50;
@@ -868,8 +888,8 @@ function createDiv(r,t,troops){
  if(owner[t]!==r.id)return'Tümeni kendi toprağında kurmalısın.';
  const x=tx(t)+.5,y=ty(t)+.5,[tw,d]=nearestOwnTown(r,x,y);if(!tw||d>7)return'Tümen bir şehrine yakın kurulmalı (7 karo).';
  troops=Math.floor(Math.min(troops,r.pop-20));if(troops<DIV_MIN)return'Tümen için en az 50 asker gerekir.';
- r.pop-=troops;const dv=makeDiv(r,x,y,troops);return dv}
-function divOrder(d,t){const r=S.realms[d.owner],x=tx(t)+.5,y=ty(t)+.5,o=owner[t];
+ r.pop-=troops;const dv=makeDiv(r,x,y,troops);if(r===S.player)Q.add('divs',1);return dv}
+function divOrder(d,t){if(d.st!=='battle'&&overSea(d,t))return seaDiv(d,t);const r=S.realms[d.owner],x=tx(t)+.5,y=ty(t)+.5,o=owner[t];
  d.gx=x;d.gy=y;d.town=null;d.tgt=null;d.st='march';d.bt=null;d.jb=null;d.retry=null;
  // süren bir savaşa ikinci tümen: kendi tarafına katılır
  for(const b of S.battles){const sd=b.ow.indexOf(d.owner);if(sd<0||Math.hypot(b.x-x,b.y-y)>2.2)continue;d.order='join';d.jb=b.id;d.gx=b.x;d.gy=b.y;return'join'}
@@ -883,7 +903,7 @@ function reformDiv(a,troops){const r=S.realms[a.att];let x=a.fx,y=a.fy;
   // cepheye en yakın kendi karomuz
   let best=null,bd=1e9;for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){const xx=((x??tw.x)|0)+i,yy=((y??tw.y)|0)+j;if(xx<0||yy<0||xx>=W||yy>=H)continue;if(owner[yy*W+xx]!==r.id)continue;const dd=i*i+j*j;if(dd<bd){bd=dd;best=[xx+.5,yy+.5]}}
   [x,y]=best||[tw.x,tw.y]}
- makeDiv(r,x,y,troops);if(r===S.player)toast(`🚩 Tümen geri çekildi: ${fmt(troops)} asker yeniden toplandı.`)}
+ {const nd=makeDiv(r,x,y,troops);nd.cmd=a.cmd||null;nd.vet=a.vet|0}if(r===S.player)toast(`🚩 Tümen geri çekildi: ${fmt(troops)} asker yeniden toplandı.`)}
 function disbandDiv(d){const r=S.realms[d.owner];if(r.alive)r.pop+=d.troops;removeDiv(d)}
 function removeDiv(d){const i=S.divs.indexOf(d);if(i>=0)S.divs.splice(i,1);if(S.selDiv===d)S.selDiv=null}
 // savaş grupları: aynı tarafın tümenleri tek ordu gibi çarpışır, savaş bitince ayrı tümen olarak kalır
@@ -892,7 +912,7 @@ function joinBattle(b,d,sd){if(d.st!=='battle')d.pst=d.order;d.st='battle';d.bt=
 function engage(A,B){const L=Math.hypot(B.x-A.x,B.y-A.y)||1,b={id:++S.btSeq,x:(A.x+B.x)/2,y:(A.y+B.y)/2,ux:(B.x-A.x)/L,uy:(B.y-A.y)/L,ow:[A.owner,B.owner],sd:[[],[]],t0:S.tick};
  if(Math.abs(b.ux)<.35){b.ux=A.x<=B.x?1:-1;b.uy=0} // cephe yatay dursun: iki ordu karşı karşıya
  S.battles.push(b);joinBattle(b,A,0);joinBattle(b,B,1);A.f=b.ux>0?1:-1;B.f=-A.f;setWar(A.owner,B.owner);
- if(A.owner===S.player?.id||B.owner===S.player?.id){const e=S.realms[A.owner===S.player.id?B.owner:A.owner];toast(`⚔ Tümenin ${e.name} tümeniyle karşılaştı! Yakınlaştır, savaşı izle.`,'',{x:(A.x+B.x)/2,y:(A.y+B.y)/2})}}
+ if(A.owner===S.player?.id||B.owner===S.player?.id){SND.play('horn');const e=S.realms[A.owner===S.player.id?B.owner:A.owner];toast(`⚔ Tümenin ${e.name} tümeniyle karşılaştı! Yakınlaştır, savaşı izle.`,'',{x:(A.x+B.x)/2,y:(A.y+B.y)/2})}}
 function divLaunch(d,soft){const r=S.realms[d.owner];
  {let foe=null,fd=5;for(const q of S.divs){if(q===d||q.st==='battle'||q.owner===d.owner||!(q.owner===d.tgt||q.tgt===d.owner))continue;const dd=Math.hypot(q.x-d.x,q.y-d.y);if(dd<fd){fd=dd;foe=q}}
   if(foe){engage(d,foe);return true}}
@@ -904,11 +924,11 @@ function divLaunch(d,soft){const r=S.realms[d.owner];
   if(!a){dir.w*=1.8;dir.len+=6;a=launchAttack(r,d.tgt,0,dir,{troops:d.troops})}}finally{S.player=quiet}
  if(!a){if(soft)return false;d.st='idle';d.order=null;if(r===S.player)toast('Tümen hedefe ulaşamadı: bu yönde düşman sınırı yok.','bad');return false}
  if(r===S.player&&d.tgt>=0)toast(`⚔ Tümen ${realmName(d.tgt)} topraklarına girdi.`);
- a.fx=d.x;a.fy=d.y;removeDiv(d);return true}
+ a.fx=d.x;a.fy=d.y;if(d.cmd&&!a.cmd)a.cmd=d.cmd;a.vet=Math.max(a.vet|0,d.vet|0);removeDiv(d);return true}
 function stepDivs(){
  for(const d of S.divs){d.px=d.x;d.py=d.y}
  for(let k=S.divs.length-1;k>=0;k--){const d=S.divs[k],r=S.realms[d.owner];
-  if(!r||!r.alive||d.troops<1){S.divs.splice(k,1);if(S.selDiv===d)S.selDiv=null;continue}
+  if(!r||!r.alive||d.troops<1){S.divs.splice(k,1);if(S.selDiv===d)S.selDiv=null;if(d.cmd&&r&&r.alive)cmdFall(d.cmd,d.owner);continue}
   if(d.st==='battle')continue;
   if(d.st==='idle'&&r.kind!=='player'){if(d.idleT==null)d.idleT=S.time;if(S.time-d.idleT>8){disbandDiv(d);continue}}else d.idleT=null;
   if(d.hunt!=null){const e=S.divs.find(q=>q.id===d.hunt);if(e){d.gx=e.x;d.gy=e.y;d.st='march';if(e.st==='battle')d.jb=e.bt}else{d.hunt=null;d.st='idle'}}
@@ -924,7 +944,7 @@ function stepDivs(){
   if(L<.25){if(d.wx!=null){d.wx=d.wy=null;continue}d.st='idle';if(d.order==='attack')divLaunch(d);continue}
   // yabancı toprakta yavaş yürür; kendi toprağına çekilirken hızlanır
   const here=owner[(d.y|0)*W+(d.x|0)],away=here!==d.owner,home=owner[(d.gy|0)*W+(d.gx|0)]===d.owner;
-  const sp=DIV_SPD*(r.age>=1?1.2:1)*(away?(home&&d.order!=='attack'?1.6:.45):1)/Math.max(1,cost[(d.y|0)*W+(d.x|0)]*.5+.5),nx=d.x+dx/L*Math.min(sp,L),ny=d.y+dy/L*Math.min(sp,L),nt=(ny|0)*W+(nx|0);
+  const sp=DIV_SPD*(r.age>=1?1.2:1)*(d.cmd&&d.cmd.k==='ak'?1.4:1)*(wxK()==='kar'?.7:1)*(away?(home&&d.order!=='attack'?1.6:.45):1)/Math.max(1,cost[(d.y|0)*W+(d.x|0)]*.5+.5),nx=d.x+dx/L*Math.min(sp,L),ny=d.y+dy/L*Math.min(sp,L),nt=(ny|0)*W+(nx|0);
   if(!ter[nt]){d.st='idle';if(d.order==='attack')divLaunch(d);continue}
   if(d.order==='attack'&&owner[nt]===d.tgt&&(d.retry==null||S.tick-d.retry>=10)){d.retry=S.tick;if(divLaunch(d,true))continue}
   if(owner[nt]===-2){d.st='idle';continue}
@@ -948,8 +968,8 @@ function stepBattles(){
   if(!M[0].length||!M[1].length){const w=M[0].length?0:M[1].length?1:-1;
    for(const sd of[0,1])for(const d of M[sd].slice()){if(d.garr==null)continue;const g=S.bgar.find(q=>q.id===d.garr);if(g)g.troops+=d.troops;else{const r=S.realms[d.owner];if(r&&r.alive)r.pop+=d.troops}removeDiv(d);M[sd].splice(M[sd].indexOf(d),1)}
    for(const sd of[0,1])for(const d of M[sd]){d.st=d.pst==='attack'||d.pst==='move'||d.pst==='guard'?'march':'idle';if(d.pst==='join'){d.order=null}d.bt=null;d.side=null}
-   if(w>=0&&S.tick-b.t0>30)for(const d of M[w])d.vet=Math.min(3,(d.vet|0)+1);
-   if(w>=0&&b.ow[w]===S.player?.id)S.stats.wins++;
+   if(w>=0&&S.tick-b.t0>30)for(const d of M[w]){d.vet=Math.min(3,(d.vet|0)+1);cmdWin(d)}
+   if(w>=0&&b.ow[w]===S.player?.id){S.stats.wins++;Q.add('wins',1);SND.play('fanfare')}else if(w>=0&&b.ow[1-w]===S.player?.id)SND.play('lose');
    if(w>=0){const ow=b.ow[w],tot=M[w].reduce((q,d)=>q+d.troops,0);
     if(ow===S.player?.id)toast(`🏆 Savaş kazanıldı, tümenler ★ kıdem kazandı! ${fmt(tot)} asker${M[w].length>1?`, ${M[w].length} tümen yeniden ayrıldı`:' kaldı'}.`,'',b);
     else if(b.ow[1-w]===S.player?.id)toast('☠ Tümenlerin savaşı kaybetti.','bad',b)}
@@ -960,7 +980,7 @@ function stepBattles(){
    if(L>.05){const st=Math.min(.08,L),nx=d.x+dx/L*st,ny=d.y+dy/L*st;if(ter[(ny|0)*W+(nx|0)]){d.x=nx;d.y=ny}}d.f=sd?(b.ux>0?-1:1):(b.ux>0?1:-1)})}
   const sum=sd=>M[sd].reduce((q,d)=>q+d.troops,0),SA=sum(0),SB=sum(1);
   const home=sd=>owner[((b.y+b.uy*.55*(sd?1:-1))|0)*W+((b.x+b.ux*.55*(sd?1:-1))|0)]===b.ow[sd]?1.15:1;
-  const pw=sd=>M[sd].reduce((q,d)=>q+divPow(d),0),pa=pw(0)*home(0)*(.9+.2*rnd()),pb=pw(1)*home(1)*(.9+.2*rnd()),base=Math.max(.6,Math.min(SA,SB)*.0015)*DEV.battle;
+  const pw=sd=>M[sd].reduce((q,d)=>q+divPow(d),0),pa=pw(0)*home(0)*(.9+.2*rnd()),pb=pw(1)*home(1)*(.9+.2*rnd()),base=Math.max(.6,Math.min(SA,SB)*.0015)*DEV.battle*(wxK()==='yagmur'?.85:1);
   const loss=[base*pb/Math.max(1,pa),base*pa/Math.max(1,pb)];b.hitT=S.tick;b.ra=pa/(pa+pb);
   for(const sd of[0,1]){const T=sd?SB:SA;for(const d of M[sd]){d.troops-=loss[sd]*d.troops/Math.max(1,T);d.hitT=S.tick;
    if(d.troops<1){d.troops=0;if(d.owner===S.player?.id)toast('☠ Bir tümenin savaşta yok edildi.','bad',b)}}}}
@@ -982,7 +1002,7 @@ function aiWar(r,e,ratio){const troops=Math.floor(r.pop*ratio);if(troops<80)retu
  const tmp={att:r.id,tgt:e.id,dir:null,cands:[]};buildCands(tmp);if(!tmp.cands.length)return;
  const c=tmp.cands[(rnd()*tmp.cands.length)|0],cx=tx(c)+.5,cy=ty(c)+.5,[tw,dd]=nearestOwnTown(r,cx,cy);
  if(!tw||dd>40){launchAttack(r,e.id,ratio,mkDir(cx,cy,e.cx,e.cy,troops,20));return}
- r.pop-=troops;const d=makeDiv(r,tw.x,tw.y,troops);d.st='march';d.order='attack';d.tgt=e.id;
+ r.pop-=troops;const d=makeDiv(r,tw.x,tw.y,troops);d.st='march';d.order='attack';d.tgt=e.id;if(rnd()<.2&&r.age>=1)d.cmd=newCmd(pick(['kus','ak','sav']));
  const L=Math.hypot(e.cx-cx,e.cy-cy)||1,k=Math.min(L,22);d.gx=cx+(e.cx-cx)/L*k;d.gy=cy+(e.cy-cy)/L*k;
  // önce sınırdaki karoya yürü, sonra hedef yönünde dal
  d.wx=cx;d.wy=cy}
@@ -1036,7 +1056,7 @@ function fillHole(q,att,tgt){if(townAt[q]>=0||townDef[q]||owner[q]===att||cwProt
  for(const n of[x>0?q-1:-1,x<W-1?q+1:-1,q-W,q+W]){if(n<0||n>=N)continue;if(ter[n]&&owner[n]!==att)return false}
  capture(q,att);return true}
 // cepheler karşılaşınca meydan savaşı: iki cephe ordusu tümene döner ve çarpışır
-function frontToDiv(a,x,y){const r=S.realms[a.att],e=S.realms[a.tgt],d=makeDiv(r,x,y,Math.floor(a.troops));d.order='attack';d.tgt=a.tgt;d.st='march';
+function frontToDiv(a,x,y){const r=S.realms[a.att],e=S.realms[a.tgt],d=makeDiv(r,x,y,Math.floor(a.troops));d.cmd=a.cmd||null;d.vet=a.vet|0;d.order='attack';d.tgt=a.tgt;d.st='march';
  if(a.dir){d.gx=a.dir.ox+a.dir.ux*a.dir.len;d.gy=a.dir.oy+a.dir.uy*a.dir.len}else{d.gx=e.cx;d.gy=e.cy}
  a.troops=0;a.merc=0;const i=S.attacks.indexOf(a);if(i>=0)S.attacks.splice(i,1);return d}
 function stepFrontMeet(){if(S.tick%10)return;const meet=[];
@@ -1083,11 +1103,11 @@ function stepSiege(){for(const tw of S.towns){const g=tw.sg;if(!g)continue;
    if(tw.owner===S.player?.id)toast(`🏰 ${tw.name} kuşatmayı püskürttü!`,'',tw);else if(g.by===S.player?.id)toast(`🏰 ${tw.name} kuşatması kalktı.`,'bad',tw)}
   tw.sg=null;continue}
  if(g.won)continue;
- if(g.ph==='prep'){if(S.tick-g.t0>=DEV.siegePrep*TPS){g.ph='assault';g.ta=S.tick;const gar=townGarrison(tw);g.def=g.def0=gar+(tw.guard||0);g.gf=(tw.guard||0)/g.def0;tw.guard=0;
-   if(tw.owner===S.player?.id)toast(`🏹 ${tw.name} kuşatması başladı! Surlardan oklar yağıyor.`,'bad',tw);else if(g.by===S.player?.id)toast(`🪨 ${tw.name} kuşatması başladı: mancınıklar ateşte!`,'',tw)}continue}
+ if(g.ph==='prep'){if(S.tick-g.t0>=siegePrepT(g.by,a)*TPS){g.ph='assault';g.ta=S.tick;const gar=townGarrison(tw);g.def=g.def0=gar+(tw.guard||0);g.gf=(tw.guard||0)/g.def0;tw.guard=0;
+   if(tw.owner===S.player?.id||g.by===S.player?.id)SND.play('horn');if(tw.owner===S.player?.id)toast(`🏹 ${tw.name} kuşatması başladı! Surlardan oklar yağıyor.`,'bad',tw);else if(g.by===S.player?.id)toast(`🪨 ${tw.name} kuşatması başladı: mancınıklar ateşte!`,'',tw)}continue}
  const e=S.realms[tw.owner],Wl=tw.walls|0,age=S.realms[g.by].age||0;
  const x=siegeX(tw,g.by),rt=Math.max(1,a.troops/x*.0011)*DEV.battle,dD=rt,dA=rt*x;
- g.def-=dD;loseTroops(a,dA);e.pop=Math.max(0,e.pop-dD*.3);
+ g.def-=dD*(a.cmd&&a.cmd.k==='kus'?1.5:1);loseTroops(a,dA*(a.cmd&&a.cmd.k==='kus'?.67:1)*(tk(S.realms[g.by],'ask')>=3?.8:1));e.pop=Math.max(0,e.pop-dD*.3);
  if(g.def<=0){g.def=0;g.won=true;if(tw.owner===S.player?.id)toast(`🏰 ${tw.name} düşmek üzere: savunma çöktü!`,'bad',tw);else if(g.by===S.player?.id)toast(`🏰 ${tw.name} savunması çöktü! Şehre giriliyor.`,'',tw)}
  if(a.troops<30)endAttack(a)}}
 
@@ -1128,11 +1148,12 @@ function cwBlock(a,t){const tw=cwProt(t);if(!tw||tw.owner!==a.tgt)return false;
 function cwUnder(tw){return tw.cw&&S.tick-tw.cw.hitT<25}
 function stepCW(){for(const tw of S.towns){const c=tw.cw;if(!c||tw.ruin)continue;
  if(c.hp>0&&cwUnder(tw)){const a=S.attacks.find(q=>q.att===c.by&&q.tgt===tw.owner);if(!a)continue;const age=S.realms[c.by]?.age||0;
-  c.hp-=Math.max(2,a.troops*.0012)*(age>=2?1.5:1)*(c.upg.hendek?.65:1);
-  loseTroops(a,(4+c.upg.ok*8)*(1+c.lv*.5)+(c.upg.yag?a.troops*.0006:0)+(tw.guard||0)*.002);
+  c.hp-=Math.max(2,a.troops*.0012)*(age>=2?1.5:1)*(c.upg.hendek?.65:1)*(a.cmd&&a.cmd.k==='kus'?1.5:1)*(tk(S.realms[tw.owner],'ins')>=3?.75:1);
+  loseTroops(a,wxArrow()*(4+c.upg.ok*8)*(1+c.lv*.5)+(c.upg.yag?a.troops*.0006:0)+(tw.guard||0)*.002);
   if(c.hp<=0){c.hp=0;cwBuild(tw);if(tw.owner===S.player?.id)toast(`🏰 ${tw.name} surları yıkıldı!`,'bad',tw);else if(c.by===S.player?.id)toast(`🏰 ${tw.name} surlarında gedik açıldı!`,'',tw)}}
  else if(c.hp>0&&c.upg.usta&&c.hp<c.hpMax)c.hp=Math.min(c.hpMax,c.hp+c.hpMax*.0004*c.upg.usta)}}
-function cwRepairCost(tw){const c=tw.cw;return Math.ceil((c.hpMax-c.hp)/40)}
+function cwRepairCost(tw){const c=tw.cw;return Math.ceil((c.hpMax-c.hp)/40*insK(tw,3)/(insK(tw,3)<1?1.5:1))}
+function siegePrepT(by,a){const r=S.realms[by];return DEV.siegePrep*(tk(r,'ask')>=3?.7:1)*(a&&a.cmd&&a.cmd.k==='kus'?.6:1)*(wxK()==='kar'?1.5:1)}
 // ---- çizim
 function cwRuns(P,closed){const land=P.map(([x,y])=>{const xx=x|0,yy=y|0;return xx>=0&&yy>=0&&xx<W&&yy<H&&!!ter[yy*W+xx]});
  if(land.every(v=>v))return[{pts:P,closed}];const runs=[];const n=P.length;let s0=land.indexOf(false);
@@ -1212,7 +1233,7 @@ function foundMega(p,t){if(p.gold<MEGA_COST)return false;p.gold-=MEGA_COST;makeT
 
 // ================================================================ yeni mekanikler
 // 1) kıdem: savaş kazanan tümen yıldız alır (en çok 3), her yıldız %15 güç
-function divPow(d){return d.troops*(1+.15*(d.vet|0))}
+function divPow(d){return d.troops*(1+.15*(d.vet|0))*cmdPow(d)*techPow(S.realms[d.owner])}
 function stars(d){return d.vet?' '+'★'.repeat(d.vet):''}
 // 3) hazine sandıkları: haritada belirir; topraklarına katınca ya da tümenin yanına varınca alınır
 function stepChests(){if(S.tick%10||S.phase!=='play')return;const P=S.player;if(!P||!P.alive)return;S.chests=S.chests||[];
@@ -1224,7 +1245,7 @@ function stepChests(){if(S.tick%10||S.phase!=='play')return;const P=S.player;if(
    toast(`🎁 Haritada hazine sandığı belirdi (${fmt(g)} altın)! Toprağına kat ya da tümen gönder.`,'',{x:(x|0)+.5,y:(y|0)+.5});break}}
  for(let k=S.chests.length-1;k>=0;k--){const c=S.chests[k],o=owner[c.t];
   const near=S.divs.find(d=>d.owner===P.id&&Math.hypot(d.x-c.x,d.y-c.y)<1.3);
-  if(o===P.id||near){P.gold+=c.gold;S.stats.chests++;S.floats.push({x:c.x,y:c.y-1,text:'🎁 +'+fmt(c.gold),life:2});toast(`🎁 Hazine bulundu: +${fmt(c.gold)} altın.`);S.chests.splice(k,1);continue}
+  if(o===P.id||near){P.gold+=c.gold;S.stats.chests++;Q.add('chests',1);SND.play('coin');S.floats.push({x:c.x,y:c.y-1,text:'🎁 +'+fmt(c.gold),life:2});toast(`🎁 Hazine bulundu: +${fmt(c.gold)} altın.`);S.chests.splice(k,1);continue}
   if(o>=0&&o!==P.id){S.realms[o].gold+=c.gold*.5;S.chests.splice(k,1);continue}
   if(S.tick-c.born>2400)S.chests.splice(k,1)}}
 function drawChests(now,s){if(!S.chests||!S.chests.length)return;for(const c of S.chests){const[x,y]=w2s(c.x,c.y);if(x<-30||y<-30||x>innerWidth+30||y>innerHeight+30)continue;
@@ -1260,7 +1281,7 @@ const ACH=[['fetih','İlk fetih','Bir düşman şehri al',p=>S.stats.towns>=1,50
  ['mb','Meydan muharebesi','Bir meydan savaşı kazan',p=>S.stats.wins>=1,400],['gazi','Gaziler','3 yıldızlı tümen',p=>S.divs.some(d=>d.owner===p.id&&d.vet>=3),1200],
  ['hz','Define avcısı','3 hazine sandığı bul',p=>S.stats.chests>=3,800],['mega','Payitaht','Surlu bir mega şehir',p=>S.towns.some(t=>t.owner===p.id&&t.mega&&t.cw),1500]];
 function stepAch(){if(S.tick%50)return;const P=S.player;if(!P||!P.alive)return;S.ach=S.ach||{};
- for(const[id,n,,f,g]of ACH){if(S.ach[id]||!f(P))continue;S.ach[id]=1;P.gold+=g;toast(`🏆 Başarım: ${n} (+${fmt(g)} altın)`)}}
+ for(const[id,n,,f,g]of ACH){if(S.ach[id]||!f(P))continue;S.ach[id]=1;P.gold+=g;toast(`🏆 Başarım: ${n} (+${fmt(g)} altın)`);SND.play('fanfare')}}
 // 8) gece ve gündüz: 4 dakikalık döngü, geceleri şehir ışıkları yanar
 function nightF(){if(!S)return 0;const ph=(S.time%240)/240;return clamp((Math.cos(ph*6.283)*-1-.2)/.8,0,1)}
 function drawNight(){const nf=nightF();if(nf<=.01)return;const g=mainCtx,s=cam.s;g.save();g.setTransform(dpr,0,0,dpr,0,0);
@@ -1270,7 +1291,7 @@ function drawNight(){const nf=nightF();if(nf<=.01)return;const g=mainCtx,s=cam.s
  g.restore()}
 // 9) tümen birleştirme
 function mergeDivs(a,b){if(a===b||a.owner!==b.owner||a.st==='battle'||b.st==='battle')return false;const t=a.troops+b.troops;
- b.vet=Math.floor(((a.vet|0)*a.troops+(b.vet|0)*b.troops)/t+.5);b.troops=t;b.sol=null;removeDiv(a);return true}
+ b.vet=Math.floor(((a.vet|0)*a.troops+(b.vet|0)*b.troops)/t+.5);if(a.cmd&&(!b.cmd||a.cmd.lv>b.cmd.lv))b.cmd=a.cmd;b.troops=t;b.sol=null;removeDiv(a);return true}
 
 // ================================================================ filo
 function coastal(t){const x=tx(t),y=ty(t);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const xx=x+i,yy=y+j;if(xx>=0&&yy>=0&&xx<W&&yy<H&&!ter[yy*W+xx])return true}return false}
@@ -1309,7 +1330,7 @@ function plunder(c,by,x,y){
  if(by===S.player?.id)S.floats.push({x,y:y-1,text:'⚔ yağma +'+Math.round(g),life:1.6});
  else if(c.owner===S.player?.id&&S.time-S.plT>20){S.plT=S.time;toast(`${r.name} kervanını yağmaladı!`,'bad',{x,y})}}
 function landFleet(f){
- const r=S.realms[f.owner];if(!r.alive)return;
+ if(f.div)return landDiv(f);const r=S.realms[f.owner];if(!r.alive)return;
  const T=f.T,tgt=owner[T];
  if(tgt===r.id||hasPact(r.id,tgt)){r.pop+=f.troops;return}
  const c=tileCost(r.id,tgt,T)*(r.age>=1?.7:1);
@@ -1351,7 +1372,7 @@ function stepTrade(){
   c.pos+=(c.sea?.6:(road[t]>70?.55:.32))*(S.realms[c.owner].age>=1?1.5:1);
   if(c.pos>=c.len){
    if(!c.back){if(to.ruin||hostile(to.owner,c.owner)){kill();continue}
-    const g=(8+c.len*.8)*(from.spec==='ticaret'?2:1)*(.4+.6*from.loy/100),r=S.realms[c.owner];r.gold+=g;r.earned+=g;from.earned+=g;
+    const r=S.realms[c.owner],g=(8+c.len*.8)*(from.spec==='ticaret'?2:1)*(.4+.6*from.loy/100)*(tk(r,'eko')>=3?1.3:1);r.gold+=g;r.earned+=g;from.earned+=g;
     const rk=Math.min(c.from,c.to)+'-'+Math.max(c.from,c.to),ro=S.routes.get(rk);if(ro)ro.w+=1;else S.routes.set(rk,{a:c.from,b:c.to,sea:c.sea,w:1});
     if(to.owner!==c.owner&&to.owner>=0)S.realms[to.owner].gold+=g*.15;
     if(c.owner===S.player?.id)S.floats.push({x:from.x,y:from.y-1,text:'+'+Math.round(g),life:1.4});
@@ -1379,7 +1400,8 @@ function computeAdj(){
 function aiStep(r){
  const d0=DIFF[opts.diff],A=DEV.aiAggr,E=DEV.aiExpand,d={...d0,aggr:Math.min(1,d0.aggr*A),warThresh:d0.warThresh/Math.max(.2,A),warRatio:Math.min(.8,d0.warRatio*(.7+.3*A)),expRatio:Math.min(.8,d0.expRatio*E),minFill:clamp(d0.minFill/Math.sqrt(E),.15,.95)},mx=maxPop(r),adj=S.adj[r.id]||new Map(),fc=aiFoundGate(r);
  const ruin=S.towns.find(tw=>tw.owner===r.id&&tw.ruin);
- aiAdvanced(r);
+ aiAdvanced(r);allyHelp(r);
+ {const bs=Object.keys(TECH).filter(b=>tk(r,b)<3&&(r.tp||0)>=TECH_COST[tk(r,b)]);if(bs.length)researchTech(r,pick(bs))}
  if(ruin&&r.gold>restoreCost(r,ruin)&&r.pop>1500&&canRestore(ruin)){r.gold-=restoreCost(r,ruin);restoreTown(r,ruin)}
  else if(r.gold>fc&&rnd()<.6)aiFound(r);
  else if(r.gold>1500+fc*.25&&rnd()<.45){const tw=pick(workingTowns(r));if(tw){if(!tw.port&&portOK(tw)){r.gold-=1500;tw.port=true}else if(tw.market<3){r.gold-=1500;tw.market++}refreshTowns()}}
@@ -1387,8 +1409,8 @@ function aiStep(r){
  if(r.pop<mx*d.minFill)return;
  if((adj.get(-1)||0)>0&&rnd()<Math.min(.97,.85*Math.sqrt(E))){launchAttack(r,-1,d.expRatio);return}
  let best=null,bs=0;
- for(const[o,c]of adj){if(o<0)continue;const e=S.realms[o];if(!e.alive||hasPact(r.id,o))continue;if(e===S.player&&(S.time<DEV.grace||DEV.aiVsPl<=0))continue;
-  const s=r.pop/(e.pop+1)*(e.kind==='minor'?1.4:1)*(o===S.player?.id?d.playerBias*DEV.aiVsPl:1)*(1+Math.min(c,60)/120);if(s>bs){bs=s;best=e}}
+ for(const[o,c]of adj){if(o<0)continue;const e=S.realms[o];if(!e.alive||hasPact(r.id,o))continue;if(e===S.player&&(S.time<graceT()||DEV.aiVsPl<=0))continue;
+  const s=r.pop/(e.pop+1)*(e.kind==='minor'?1.4:1)*(o===S.player?.id?d.playerBias*DEV.aiVsPl*((r.grudge||0)>S.time?2:1)*(S.goal&&S.goal.k==='kusatma'&&S.goal.e===r.id?3:1):1)*(1+Math.min(c,60)/120);if(s>bs){bs=s;best=e}}
  if(best&&bs>d.warThresh&&rnd()<d.aggr&&!S.divs.some(q=>q.owner===r.id&&q.tgt===best.id))aiWar(r,best,d.warRatio);
 }
 function aiAdvanced(r){
@@ -1434,9 +1456,9 @@ function revolt(tw){
  if(old===S.player)toast(`🔥 ${tw.name} isyan etti ve bağımsızlığını ilan etti!`,'bad',tw);
  else if(old.kind==='ai'&&rnd()<.3&&S.player)toast(`🔥 ${old.name} beyliğinde ${tw.name} isyan etti.`)}
 // bilgi ve çağlar
-function stepAges(){for(const r of S.realms){if(!r.alive||r.kind==='minor')continue;r.know+=r.knowRate*10;
+function stepAges(){for(const r of S.realms){if(!r.alive||r.kind==='minor')continue;r.know+=r.knowRate*10;r.tp=(r.tp||0)+r.knowRate*10;
  const nx=AGES[r.age+1];if(nx&&r.know>=nx.need){r.age++;
-  if(r===S.player)toast(`📜 ${AGES[r.age].n} çağına geçtin! ${AGES[r.age].d}`);
+  if(r===S.player){toast(`📜 ${AGES[r.age].n} çağına geçtin! ${AGES[r.age].d}`);SND.play('fanfare')}
   else if(S.player&&S.adj[S.player.id]?.has(r.id))toast(`📜 Komşun ${r.name}, ${AGES[r.age].n} çağına geçti.`)}}}
 function stepMercs(){for(const r of S.realms){if(!r.alive)continue;const mt=mercTotal(r);if(!mt)continue;
  r.gold-=mt*MERC_UP*10;if(r.gold<0)mercRevolt(r)}}
@@ -1453,6 +1475,289 @@ function proposePact(r,e){
   else toast(`${e.name} paktı reddetti.`,'bad')},1500);
 }
 
+// ================================================================ 1.0.17: kayıt, ses, diplomasi, komutan, deniz çıkarması, senaryo, görev, hava, casus, bilgi
+const VERSION='1.0.17';
+// ---- yeni alanlar (eski kayıtlar ve yeni oyun için)
+function ensureNew(){if(!S)return;S.allies=S.allies instanceof Map?S.allies:new Map();S.rep=S.rep??60;S.spies=S.spies||[];S.wx=S.wx||{k:'acik',until:60,se:S.season};
+ S.stats=S.stats||{towns:0,wins:0,chests:0};S.stats.spy=S.stats.spy|0;S.scen=S.scen||'serbest';if(S.goal===undefined)S.goal=null;
+ for(const r of S.realms){r.tech=r.tech||{};r.tp=r.tp||0}}
+
+// ---- 10) bilgi ağacı
+const TECH={ask:{n:'Askeri',i:'⚔',L:[['Ağır atlılar','Tümen gücü +%10'],['Demirciler','Tümen gücü +%15 daha'],['Kuşatma ustaları','Kuşatmada kayıp −%20, hazırlık −%30']]},
+ eko:{n:'Ekonomi',i:'⚖',L:[['Pazar loncaları','Pazar geliri +%30'],['Vergi defterleri','Vergi geliri +%25'],['İpek yolu','Kervan geliri +%30']]},
+ ins:{n:'İnşaat',i:'🧱',L:[['Taş ocakları','Sur ve kışla −%25'],['Mimarlar','Ev ve şenlik −%25'],['Kale mühendisleri','Büyük sur hasarı −%25, onarım yarı fiyat']]}};
+const TECH_COST=[120,320,700];
+function tk(r,b){return r&&r.tech?r.tech[b]|0:0}
+function techPow(r){return(tk(r,'ask')>=1?1.1:1)*(tk(r,'ask')>=2?1.15:1)}
+function researchTech(r,b){const l=tk(r,b);if(l>=3)return false;const c=TECH_COST[l];if((r.tp||0)<c)return false;r.tp-=c;r.tech=r.tech||{};r.tech[b]=l+1;
+ if(r===S.player){toast(`📜 Araştırıldı: ${TECH[b].L[l][0]} (${TECH[b].L[l][1]}).`);SND.play('fanfare');Q.add('techs',1)}return true}
+function techAfford(r){return Object.keys(TECH).some(b=>tk(r,b)<3&&(r.tp||0)>=TECH_COST[tk(r,b)])}
+function insK(tw,lv){return tk(S.realms[tw.owner],'ins')>=lv?.75:1}
+function barrCost(tw){return Math.round(mc(tw,BARR_COST[Math.min(1,tw.barracks|0)])*insK(tw,1))}
+function festCost(tw){return Math.round(festCost(tw)*insK(tw,2))}
+function openTech(){const p=S.player,el=$('ctx');let h=`<h4>📜 Bilgi ağacı<small>Bilgi puanı: ${fmt(p.tp||0)} · şehirlerin ve medreselerin üretir</small></h4>`;
+ for(const[b,T]of Object.entries(TECH)){const l=tk(p,b);h+=`<div class="lbl" style="padding:4px 5px 0">${T.i} ${T.n} · ${l}/3</div>`;
+  T.L.forEach(([n,d],i)=>{if(i<l)h+=`<div class="tdone">✓ ${n} <small>${d}</small></div>`;else if(i===l)h+=`<button data-tech="${b}" ${(p.tp||0)<TECH_COST[i]?'disabled':''}>${n}<small>${d} · ${TECH_COST[i]} puan</small></button>`;else h+=`<div class="tlock">🔒 ${n} <small>${d}</small></div>`})}
+ el.innerHTML=h;el.hidden=false;const b=$('ageCard').getBoundingClientRect();el.style.left=clamp(b.left,8,innerWidth-el.offsetWidth-8)+'px';el.style.top=clamp(b.bottom+6,8,innerHeight-el.offsetHeight-8)+'px';
+ el.onclick=e=>{const x=e.target.closest('[data-tech]');if(!x)return;if(researchTech(p,x.dataset.tech))openTech()}}
+
+// ---- 4) komutanlar
+const CMD={kus:{n:'Kuşatmacı',i:'🪨',d:'Kuşatma hasarı ×1,5, kayıp −%33, hazırlık −%40'},ak:{n:'Akıncı',i:'🐎',d:'Yürüyüş hızı ×1,4'},sav:{n:'Savunmacı',i:'🛡',d:'Kendi toprağında güç ×1,3'}};
+const CMD_COST=1200,CMD_NAMES=['Turahan','Evrenos','Balaban','Saruca','Timurtaş','Lala Şahin','Umur','Hamza','Yakup','Doğan','Karaca','Tuğrul','Alp Kaya','Aydoğdu','Ertuğ','Kutlu','Bayındır','Çaka','Sungur','Akbuğa','Gündüz','Savcı','Bulut','Yağmur Bey'];
+function newCmd(k){return{n:pick(CMD_NAMES),k,lv:1,xp:0}}
+function cmdPow(d){const c=d.cmd;if(!c)return 1;let k=1+.08*(c.lv-1);if(c.k==='sav'&&owner[(d.y|0)*W+(d.x|0)]===d.owner)k*=1.3;return k}
+function cmdTag(d){return d.cmd?CMD[d.cmd.k].i+d.cmd.lv+' ':''}
+function assignCmd(p,d,k){if(d.cmd){toast('Bu tümenin zaten komutanı var.','bad');return false}if(p.gold<CMD_COST){toast(`Komutan için ${fmt(CMD_COST)} altın gerekir.`,'bad');return false}
+ p.gold-=CMD_COST;d.cmd=newCmd(k);toast(`🎖 ${d.cmd.n} (${CMD[k].i} ${CMD[k].n}) tümenin başına geçti.`);SND.play('horn');return true}
+function cmdWin(d){const c=d.cmd;if(!c)return;c.xp++;const nl=Math.min(5,1+(c.xp>>1));if(nl>c.lv){c.lv=nl;if(d.owner===S.player?.id)toast(`🎖 ${c.n} ${c.lv}. seviyeye yükseldi (güç +%${(c.lv-1)*8}).`)}}
+function cmdFall(c,o){if(c&&o===S.player?.id)toast(`🕯 Komutan ${c.n} savaşta düştü.`,'bad')}
+function openCmd(d){const p=S.player,el=$('ctx');let h=`<h4>🎖 Komutan ata<small>${fmt(CMD_COST)} altın · zafer kazandıkça seviye atlar (en çok 5), tümen yok olursa düşer</small></h4>`;
+ for(const[k,c]of Object.entries(CMD))h+=`<button data-cmd="${k}" ${p.gold<CMD_COST?'disabled':''}>${c.i} ${c.n}<small>${c.d}</small></button>`;
+ el.innerHTML=h;el.hidden=false;const b=$('divCard').getBoundingClientRect();el.style.left=clamp(b.left,8,innerWidth-el.offsetWidth-8)+'px';el.style.top=clamp(b.top-el.offsetHeight-8,8,innerHeight-el.offsetHeight-8)+'px';
+ el.onclick=e=>{const x=e.target.closest('[data-cmd]');if(!x)return;el.hidden=true;if(S.divs.includes(d))assignCmd(p,d,x.dataset.cmd)}}
+
+// ---- 5) deniz çıkarması: tümen denizin ötesine gönderilince gemiyle gider, karşı kıyıya tümen olarak çıkar
+function landComp(){const c=new Int32Array(N).fill(-1),q=new Int32Array(N);let id=0;
+ for(let s=0;s<N;s++){if(!ter[s]||c[s]>=0)continue;let h=0,e=0;q[e++]=s;c[s]=id;
+  while(h<e){const t=q[h++],x=t%W;for(const n of[x>0?t-1:-1,x<W-1?t+1:-1,t-W,t+W])if(n>=0&&n<N&&ter[n]&&c[n]<0){c[n]=id;q[e++]=n}}id++}return c}
+function overSea(d,t){if(!MAP||!MAP.comp||!ter[t])return false;const a=MAP.comp[(d.y|0)*W+(d.x|0)];return a>=0&&MAP.comp[t]>=0&&a!==MAP.comp[t]}
+function landingTile(t){if(coastal(t))return t;const X=tx(t),Y=ty(t),c=MAP.comp[t];let b=-1,bd=1e9;
+ for(let j=-18;j<=18;j++)for(let i=-18;i<=18;i++){const x=X+i,y=Y+j;if(x<1||y<1||x>=W-1||y>=H-1)continue;const q=y*W+x;if(!ter[q]||MAP.comp[q]!==c||!coastal(q))continue;const dd=i*i+j*j;if(dd<bd){bd=dd;b=q}}return b}
+function seaDiv(d,t){const r=S.realms[d.owner],L=landingTile(t);
+ if(L<0){if(r===S.player)toast('Oraya yakın bir kıyı bulunamadı.','bad');return'seafail'}
+ const o=owner[L];if(o>=0&&o!==r.id&&hasPact(r.id,o)){if(r===S.player)toast(`${realmName(o)} ile paktın ya da ittifakın var.`,'bad');return'seafail'}
+ const path=fleetPath(r,L);if(!path){if(r===S.player)toast('Oraya denizden ulaşan bir kıyın yok: önce kıyıya kadar genişle.','bad');return'seafail'}
+ S.fleets.push({owner:r.id,T:L,path,i:0,troops:Math.floor(d.troops),div:{vet:d.vet|0,cmd:d.cmd||null,goal:t}});removeDiv(d);
+ if(r===S.player){toast(`⛵ Tümen gemilere bindi: ${fmt(d.troops)} asker → ${realmName(o)} kıyısı.`);SND.play('horn')}return'sea'}
+function landDiv(f){const r=S.realms[f.owner];if(!r.alive)return;const T=f.T,o=owner[T];let n=f.troops;
+ if(o!==r.id){if(o>=0&&hasPact(r.id,o)){r.pop+=n;return}
+  const c=tileCost(r.id,o,T)*(r.age>=1?.7:1);if(n<c+50){if(r===S.player)toast('⛵ Çıkarma başarısız: kıyıyı tutamadık.','bad');return}
+  n-=c;if(o>=0){setWar(r.id,o);if(o===S.player?.id)toast(`⛵ ${r.name} kıyına tümen çıkardı!`,'bad',{x:tx(T)+.5,y:ty(T)+.5})}capture(T,r.id)}
+ const d=makeDiv(r,tx(T)+.5,ty(T)+.5,Math.floor(n));d.vet=f.div.vet|0;d.cmd=f.div.cmd||null;
+ if(r===S.player){toast(`⛵ Tümen karaya çıktı: ${fmt(d.troops)} asker.`,'',d);SND.play('horn')}
+ const g=f.div.goal;if(g!=null&&g!==T&&owner[g]!==r.id&&ter[g])divOrder(d,g)}
+
+// ---- 3) diplomasi: ittifak, ateşkes, itibar
+function allied(a,b){return a>=0&&b>=0&&!!S&&S.allies instanceof Map&&S.allies.has(key(a,b))}
+function repK(){return clamp(.5+(S.rep??60)/100,.6,1.5)}
+function atWar(a,b){return hostile(a,b)||S.attacks.some(q=>(q.att===a&&q.tgt===b)||(q.att===b&&q.tgt===a))}
+function proposeAlliance(p,e){if(allied(p.id,e.id))return;
+ if(atWar(p.id,e.id)){toast('Savaştığın beylikle ittifak olmaz: önce ateşkes yap.','bad');return}
+ if((e.allyT||0)>S.time){toast(`${e.name} kısa süre önce teklifini reddetti (${mmss(e.allyT-S.time)}).`,'bad');return}
+ toast(`🤝 ${e.name} beyliğine ittifak elçisi gönderildi…`);
+ const common=S.attacks.some(a=>a.tgt===e.id&&a.att!==p.id&&a.att>=0&&S.realms[a.att].kind==='ai');
+ let ch=(.3+(common?.3:0)+(p.pop>e.pop?.15:-.05))*repK();if(e.pop>p.pop*2.5)ch*=.5;
+ setTimeout(()=>{if(!S||!e.alive||!p.alive||S.player!==p)return;
+  if(rnd()<ch){S.allies.set(key(p.id,e.id),S.time);for(const a of[...S.attacks])if((a.att===p.id&&a.tgt===e.id)||(a.att===e.id&&a.tgt===p.id))endAttack(a);S.rep=Math.min(100,S.rep+3);
+   toast(`🤝 ${e.name} ittifakı kabul etti! Ortak düşmanlarına birlikte yürüyeceksiniz.`);SND.play('fanfare')}
+  else{e.allyT=S.time+120;toast(`${e.name} ittifakı reddetti.`,'bad')}},1500)}
+function breakAlliance(p,e){if(!allied(p.id,e.id))return;S.allies.delete(key(p.id,e.id));S.rep=Math.max(0,(S.rep??60)-25);e.grudge=S.time+300;
+ toast(`✂ ${e.name} ile ittifak bozuldu. İtibarın düştü (%${S.rep|0}); ${e.name} sana kin besliyor.`,'bad')}
+function ceaseCost(p,e){return Math.round(400+e.pop*.06+Math.max(0,e.pop-p.pop)*.04)}
+function buyCeasefire(p,e){const c=ceaseCost(p,e);if(p.gold<c){toast(`Ateşkes için ${fmt(c)} altın gerekir.`,'bad');return}
+ p.gold-=c;e.gold+=c*.5;S.pacts.set(key(p.id,e.id),S.time+240);S.wars.delete(key(p.id,e.id));
+ for(const a of[...S.attacks])if((a.att===p.id&&a.tgt===e.id)||(a.att===e.id&&a.tgt===p.id))endAttack(a);
+ for(const d of S.divs)if(d.owner===e.id&&d.tgt===p.id&&d.st!=='battle'){d.order=null;d.st='idle';d.tgt=null}
+ toast(`🕊 ${e.name} ile ateşkes: 4 dakika barış (${fmt(c)} altın).`);SND.play('bell')}
+function allyHelp(r){const P=S.player;if(!P||!P.alive||!allied(r.id,P.id)||rnd()>.35)return;let foe=null;
+ for(const a of S.attacks){if(a.att===P.id&&a.tgt>=0&&a.tgt!==r.id){foe=a.tgt;break}if(a.tgt===P.id&&a.att!==r.id){foe=a.att;break}}
+ if(foe==null)for(const d of S.divs)if(d.owner===P.id&&d.tgt!=null&&d.tgt>=0&&d.tgt!==r.id){foe=d.tgt;break}
+ if(foe==null||(S.adj[r.id]?.get(foe)||0)<=0||hasPact(r.id,foe)||r.pop<800)return;
+ if(S.attacks.some(a=>a.att===r.id&&a.tgt===foe)||S.divs.some(d=>d.owner===r.id&&d.tgt===foe))return;
+ const e=S.realms[foe];if(!e.alive)return;aiWar(r,e,.3);if((r.helpT||0)<S.time){r.helpT=S.time+90;toast(`🤝 Müttefikin ${r.name}, ${e.name} üzerine ordu gönderdi.`)}}
+function choiceCard(title,desc,a,fa,b,fb){S.evOpen={t:title};S.paused=true;$('pauseBtn').textContent='▶';const el=$('evCard');
+ el.innerHTML=`<b>${title}</b><span style="color:var(--dim)">${desc}</span><button id="evA" class="primary">${a}</button><button id="evB">${b}</button>`;el.hidden=false;SND.play('bell');
+ const done=f=>{el.hidden=true;S.evOpen=null;S.paused=false;$('pauseBtn').textContent='⏸';f&&f()};$('evA').onclick=()=>done(fa);$('evB').onclick=()=>done(fb)}
+function stepDiplo(){if(S.tick%600===0)S.rep=Math.min(100,(S.rep??60)+2);
+ if(S.tick%300||S.evOpen||S.phase!=='play')return;const p=S.player;if(!p||!p.alive||S.time<240)return;if(S.tick<(S.nextOffer??(S.nextOffer=3600)))return;
+ const adj=S.adj[p.id]||new Map();const cands=[...adj.keys()].filter(o=>o>=0&&S.realms[o].alive&&S.realms[o].kind==='ai'&&!allied(o,p.id)&&!atWar(o,p.id)&&S.realms[o].pop<p.pop*1.2&&S.attacks.some(a=>a.tgt===o&&a.att!==p.id&&a.att>=0));
+ if(!cands.length)return;S.nextOffer=S.tick+3000+((rnd()*2400)|0);const e=S.realms[pick(cands)],foe=S.attacks.find(a=>a.tgt===e.id&&a.att!==p.id);
+ choiceCard(`🤝 ${esc(e.name)} ittifak öneriyor`,`${esc(S.realms[foe.att].name)} saldırısı altındalar, senden yardım istiyorlar. Müttefikler birbirine saldırmaz, ortak düşmana birlikte yürür.`,
+  'Kabul et',()=>{if(!e.alive)return;S.allies.set(key(p.id,e.id),S.time);S.rep=Math.min(100,S.rep+5);toast(`🤝 ${e.name} ile ittifak kuruldu.`);SND.play('fanfare')},'Reddet',null)}
+
+// ---- 9) casusluk ve sabotaj
+const SPY={intel:{c:300,p:.85,n:'Casus',t:6},burn:{c:800,p:.6,n:'Sabotajcı',t:10},riot:{c:1200,p:.5,n:'Kışkırtıcı',t:10}};
+function spyTown(t,o){const x=tx(t)+.5,y=ty(t)+.5;let b=null,bd=15;for(const tw of S.towns){if(tw.owner!==o||tw.ruin)continue;const d=Math.hypot(tw.x-x,tw.y-y);if(d<bd){bd=d;b=tw}}return b}
+function sendSpy(p,tw,k){const m=SPY[k];if(p.gold<m.c){toast('Yetersiz altın.','bad');return}p.gold-=m.c;S.spies.push({k,tw:tw.id,e:tw.owner,t:S.time+m.t});toast(`🕵 ${m.n} ${tw.name} şehrine gönderildi (${m.t} sn)…`)}
+function stepSpies(){if(S.tick%5||!S.spies.length)return;const p=S.player;
+ for(let i=S.spies.length-1;i>=0;i--){const s=S.spies[i];if(S.time<s.t)continue;S.spies.splice(i,1);const tw=S.towns[s.tw],e=S.realms[s.e];
+  if(!p||!p.alive||!tw||tw.ruin||tw.owner!==s.e||!e.alive){if(p&&p.alive)toast('🕵 Casusun hedefi değişti, geri döndü.');continue}
+  const ch=SPY[s.k].p*(tw.spec==='garnizon'?.75:1)*(1+.04*Math.min(5,S.stats.spy|0));
+  if(rnd()>ch){if(!allied(p.id,e.id))setWar(p.id,e.id);S.rep=Math.max(0,(S.rep??60)-8);e.grudge=S.time+180;toast(`⛓ Casusun ${tw.name} şehrinde yakalandı! ${e.name} sana kin besliyor, itibarın düştü.`,'bad',tw);SND.play('horn');continue}
+  S.stats.spy=(S.stats.spy|0)+1;Q.add('spy',1);
+  if(s.k==='intel'){tw.spied=S.time+180;const g=townGarrison(tw)+(tw.guard||0);toast(`🕵 ${tw.name}: savunma ~${fmt(g)}, ${WALL_N[tw.walls|0]}${tw.cw?', büyük sur '+fmt(tw.cw.hp):''}, sadakat %${tw.loy|0}. ${e.name}: ${fmt(e.pop)} nüfus, ${fmt(e.gold)} altın. Bilgi 3 dk haritada.`,'',tw)}
+  else if(s.k==='burn'){const lp=Math.round(e.pop*.12),lg=Math.round(e.gold*.3);e.pop-=lp;e.gold-=lg;tw.grow=Math.max(0,(tw.grow||0)-.15);tw.fireT=S.time+20;toast(`🔥 ${tw.name} ambarları yandı! ${e.name}: −${fmt(lp)} nüfus, −${fmt(lg)} altın.`,'',tw)}
+  else if(s.k==='riot'){tw.loy=Math.max(0,(tw.loy??70)-45);toast(`📢 ${tw.name} halkı ayaklanmanın eşiğinde (sadakat %${tw.loy|0}).`,'',tw);if(tw.loy<15&&!tw.capital)revolt(tw)}}}
+function drawSpy(now,s){for(const tw of S.towns){if(tw.ruin)continue;const sp=(tw.spied||0)>S.time,fr=(tw.fireT||0)>S.time;if(!sp&&!fr)continue;
+ const[x,y]=w2s(tw.x,tw.y);if(x<-60||y<-60||x>innerWidth+60||y>innerHeight+60)continue;
+ if(fr){for(let k=0;k<7;k++){const ph=(now/650+k/7)%1,ox=Math.sin(k*2.1)*Math.max(4,s*.6);ctx.globalAlpha=(1-ph)*.85;ctx.fillStyle=k%2?'#ff8a2a':'#ffd060';ctx.beginPath();ctx.arc(x+ox,y-ph*Math.max(12,s*1.6),Math.max(2,s*.25*(1-ph)+2),0,7);ctx.fill()}ctx.globalAlpha=1}
+ if(sp&&s>=2){const g=townGarrison(tw)+(tw.guard||0);label(`🕵 🛡${fmt(g)} · %${tw.loy|0}`,x,y-Math.max(20,townRadius(tw)*s*1.25),11,'#d8f0ff')}}}
+
+// ---- 8) hava durumu
+const WX={acik:{n:'Açık hava',i:'☀',d:''},yagmur:{n:'Yağmur',i:'🌧',d:'Okçular zayıf, toprak çamur: savaşlar yavaş, fetih %10 pahalı.'},sis:{n:'Sis',i:'🌫',d:'Uzaktaki düşman tümenleri ve filoları görünmez.'},kar:{n:'Kar',i:'❄',d:'Ordular yavaş, kuşatma hazırlığı uzun, fetih %25 pahalı.'}};
+const WX_W=[{acik:.45,yagmur:.4,sis:.15},{acik:.82,yagmur:.12,sis:.06},{acik:.4,yagmur:.32,sis:.28},{acik:.3,kar:.5,sis:.2}];
+function wxK(){return S&&S.wx?S.wx.k:'acik'}
+function wxArrow(){return wxK()==='yagmur'?.7:1}
+function wxCost(){const k=wxK();return k==='yagmur'?1.1:k==='kar'?1.25:1}
+function stepWeather(){if(S.tick%10)return;const w0=S.wx;if(S.time<w0.until&&w0.se===S.season)return;
+ const w=WX_W[S.season];let r=rnd(),k='acik';for(const[kk,p]of Object.entries(w)){if(r<p){k=kk;break}r-=p}
+ S.wx={k,until:S.time+45+rnd()*50,se:S.season};if(k!==w0.k&&k!=='acik'&&S.phase==='play')toast(`${WX[k].i} ${WX[k].n}: ${WX[k].d}`)}
+function fogHide(x,y){if(wxK()!=='sis'||!S.player)return false;const P=S.player.id,X=x|0,Y=y|0;
+ for(let j=-6;j<=6;j+=2)for(let i=-6;i<=6;i+=2){const xx=X+i,yy=Y+j;if(xx>=0&&yy>=0&&xx<W&&yy<H&&owner[yy*W+xx]===P)return false}
+ for(const d of S.divs)if(d.owner===P&&Math.abs(d.x-x)<6&&Math.abs(d.y-y)<6)return false;return true}
+function drawWeather(now){const k=wxK();if(k==='acik'||!S||S.phase!=='play')return;const g=mainCtx,Wd=innerWidth,Hd=innerHeight;g.save();g.setTransform(dpr,0,0,dpr,0,0);
+ if(k==='sis'){g.fillStyle='rgba(222,226,230,.2)';g.fillRect(0,0,Wd,Hd);for(let i=0;i<7;i++){const x=((i*173+now*.012)%(Wd+400))-200,y=(i*131)%Hd,R=160+i*20,gr=g.createRadialGradient(x,y,0,x,y,R);gr.addColorStop(0,'rgba(235,238,240,.28)');gr.addColorStop(1,'rgba(235,238,240,0)');g.fillStyle=gr;g.fillRect(x-R,y-R,R*2,R*2)}}
+ else if(k==='yagmur'){g.fillStyle='rgba(40,55,70,.12)';g.fillRect(0,0,Wd,Hd);g.strokeStyle='rgba(200,215,235,.35)';g.lineWidth=1;g.beginPath();
+  for(let i=0;i<140;i++){const sp=(i*37)%11+9,y=((now*.09*sp)+i*53)%(Hd+40)-20,x=((i*97.3)+y*.25)%Wd;g.moveTo(x,y);g.lineTo(x-4,y-14)}g.stroke()}
+ else if(k==='kar'){g.fillStyle='rgba(235,240,250,.1)';g.fillRect(0,0,Wd,Hd);g.fillStyle='rgba(255,255,255,.85)';
+  for(let i=0;i<120;i++){const sp=(i*29)%7+3,y=((now*.012*sp)+i*67)%(Hd+20)-10,x=(((i*113.7)+Math.sin(now/900+i)*20)%Wd+Wd)%Wd;g.beginPath();g.arc(x,y,1+(i%3)*.6,0,7);g.fill()}}
+ g.restore()}
+
+// ---- 6) senaryolar
+const SCEN={serbest:{n:'Serbest',d:'Klasik oyun: haritanın yarısını al.'},kucuk:{n:'Küçük beylik',d:'1.200 nüfus ve hiç altın olmadan başla; rakipler daha güçlü.'},
+ kusatma:{n:'Kuşatılmış başkent',d:'En yakın güçlü komşun hemen saldırıyor: başkentini 10 dakika koru.'},sure:{n:'50 dakikada imparatorluk',d:'50 dakika dolmadan haritanın %25\'ini al.'}};
+function capOf(r){return S.towns.find(t=>t.owner===r.id&&t.capital&&!t.ruin)||null}
+function graceT(){return S&&S.scen==='kusatma'?0:DEV.grace}
+function applyScen(p){const k=opts.scen||'serbest';S.scen=k;
+ if(k==='kucuk'){p.pop=1200;p.gold=0;for(const r of S.realms)if(r.kind==='ai'){r.pop*=1.5;r.gold+=400}}
+ else if(k==='kusatma'){p.pop=6000;p.gold=3000;const cap=capOf(p);if(!cap)return;cap.walls=2;cap.guard=1500;
+  let e=null,bd=1e9;for(const r of S.realms){if(r.kind!=='ai'||!r.alive)continue;const tw=capOf(r);if(!tw)continue;const d=Math.hypot(tw.x-cap.x,tw.y-cap.y);if(d<bd){bd=d;e=r}}
+  if(e){e.pop=Math.max(e.pop,16000);e.gold+=3000;const et=capOf(e),L=Math.hypot(cap.x-et.x,cap.y-et.y),steps=Math.ceil(L);
+   for(let s=0;s<=steps;s++){const f=s/steps;if(L*(1-f)<4.6)break;const X=Math.floor(et.x+(cap.x-et.x)*f),Y=Math.floor(et.y+(cap.y-et.y)*f);
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const q=(Y+j)*W+X+i;if(q>=0&&q<N&&ter[q]&&owner[q]===-1)capture(q,e.id)}}
+   computeAdj();setWar(e.id,p.id);const a=launchAttack(e,p.id,0,mkDir(et.x,et.y,cap.x,cap.y,9000,8),{troops:9000});if(!a)aiWar(e,p,.5);
+   S.goal={k,t:600,e:e.id,cap:cap.id};toast(`🏰 Senaryo: ${e.name} başkentine yürüyor! 10 dakika dayan.`,'bad',cap)}}
+ else if(k==='sure'){S.goal={k,t:3000,need:.25};toast('⏳ Senaryo: 50 dakikada haritanın %25\'ini al.')}}
+function stepGoal(){const g=S.goal;if(!g||S.over||S.tick%10||!S.player)return;const p=S.player;
+ if(g.k==='kusatma'){const cap=S.towns[g.cap];if(!cap||cap.owner!==p.id){S.goal=null;gameOver(false,'Başkentin düştü.');return}
+  if(S.time>=g.t&&!g.done){g.done=true;p.gold+=5000;toast('🏆 Senaryo kazanıldı: başkentin 10 dakika dayandı! +5.000 altın. Oyuna devam edebilirsin.');SND.play('fanfare')}}
+ else if(g.k==='sure'){if(p.tiles/landTotal>=g.need){S.goal=null;gameOver(true,'50 dakika dolmadan haritanın %25\'ini aldın!')}else if(S.time>=g.t){S.goal=null;gameOver(false,'Süre doldu: %25\'e ulaşamadın.')}}}
+function goalRow(){const g=S.goal,p=S.player;if(!g||!p)return'';
+ if(g.k==='kusatma')return`<div class="out"><span>🎯 ${g.done?'Başkent kurtuldu ✓':'Başkentini koru'}</span><b>${g.done?'':mmss(Math.max(0,g.t-S.time))}</b></div>`;
+ if(g.k==='sure')return`<div class="out"><span>🎯 Toprak %${(p.tiles/landTotal*100).toFixed(1)} / 25</span><b>${mmss(Math.max(0,g.t-S.time))}</b></div>`;return''}
+
+// ---- 7) günlük görevler (cihazda saklanır, oyunlar arası sürer)
+const QT={towns:['Düşman şehri al',[1,2,3]],wins:['Meydan savaşı kazan',[1,2,3]],chests:['Hazine sandığı bul',[1,2]],houses:['Evler ekle',[3,5,8]],tiles:['Toprak kazan (karo)',[150,300,500]],divs:['Tümen kur',[3,5,8]],spy:['Casus görevi başar',[1,2]],techs:['Bilgi araştır',[1,2]]};
+const Q=(()=>{let st=null,svT=null;
+ const day=(ms)=>{const d=new Date(ms??Date.now());return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+ const gen=d=>{let h=7;for(const c of d)h=(h*31+c.charCodeAt(0))|0;const R=mulberry32(h),ks=Object.keys(QT).map(k=>[k,R()]).sort((a,b)=>a[1]-b[1]).slice(0,3).map(x=>x[0]);
+  return ks.map((k,i)=>({k,n:QT[k][1][(R()*QT[k][1].length)|0],g:[1000,1500,2500][i]}))};
+ const load=()=>{const d=day();if(st&&st.d===d)return;if(!st){try{st=JSON.parse(localStorage.getItem('sancak.daily')||'null')}catch(e){st=null}}
+  if(!st||st.d!==d){const o=st;st={d,p:{},done:[],streak:o?o.streak|0:0,lastAll:o?o.lastAll:null,list:gen(d)};if(o&&o.lastAll!==day(Date.now()-864e5)&&o.lastAll!==d)st.streak=0;save(true)}};
+ const save=now=>{clearTimeout(svT);const f=()=>{try{localStorage.setItem('sancak.daily',JSON.stringify(st))}catch(e){}};if(now)f();else svT=setTimeout(f,1500)};
+ return{list(){load();return st.list.map(q=>({...q,name:QT[q.k][0],v:Math.min(q.n,st.p[q.k]|0),ok:st.done.includes(q.k)}))},streak(){load();return st.streak|0},
+  add(k,n){if(!S||!S.player||S.phase!=='play')return;load();const q=st.list.find(x=>x.k===k);if(!q||st.done.includes(k))return;st.p[k]=(st.p[k]|0)+n;
+   if(st.p[k]>=q.n){st.done.push(k);const g=Math.round(q.g*(1+.1*Math.min(10,st.streak|0)));S.player.gold+=g;toast(`📅 Günlük görev tamam: ${QT[k][0]} (+${fmt(g)} altın)`);SND.play('fanfare');
+    if(st.done.length===st.list.length){st.streak=st.lastAll===day(Date.now()-864e5)?(st.streak|0)+1:1;st.lastAll=st.d;toast(`🔥 Bugünün görevleri bitti! Seri: ${st.streak} gün · yarın ödüller +%${Math.min(10,st.streak)*10}.`)}save(true)}else save()}}})();
+function questHTML(){const L=Q.list(),s=Q.streak();return`<div class="quests"><b>📅 Günlük görevler</b>${s?` <small style="color:var(--gold2)">🔥 ${s} günlük seri</small>`:''}${L.map(q=>`<div class="${q.ok?'ok':''}">${q.ok?'✓':'○'} ${q.name}: ${fmt(q.v)}/${fmt(q.n)} <small>· ${fmt(q.g)} altın</small></div>`).join('')}<small style="color:var(--dim)">Her gün yenilenir; hepsini bitirirsen seri büyür, ödüller artar.</small></div>`}
+
+// ---- 2) ses ve müzik (dosyasız, WebAudio ile üretilir)
+const SND=(()=>{let ac=null,mG=null,sG=null,noiseB=null,cfg={m:true,s:true},last={},nextNote=0,rainG=null,battleT=0,deg=4,drone=null;
+ try{Object.assign(cfg,JSON.parse(localStorage.getItem('sancak.snd')||'{}'))}catch(e){}
+ const save=()=>{try{localStorage.setItem('sancak.snd',JSON.stringify(cfg))}catch(e){}};
+ function init(){if(ac)return true;const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;try{ac=new C()}catch(e){return false}
+  const comp=ac.createDynamicsCompressor();comp.connect(ac.destination);mG=ac.createGain();sG=ac.createGain();mG.connect(comp);sG.connect(comp);mG.gain.value=cfg.m?.45:0;sG.gain.value=cfg.s?.8:0;
+  noiseB=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return true}
+ function unlock(){if(!init())return;if(ac.state==='suspended')ac.resume().catch(()=>{})}
+ const env=(g,t,a,peak,dec)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+dec)};
+ function tone(f,t,dur,type,vol,dest,f2){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);env(g,t,.005,vol,dur);o.connect(g);g.connect(dest||sG);o.start(t);o.stop(t+dur+.05)}
+ function noise(t,dur,vol,fType,fq,q,dest){const s=ac.createBufferSource();s.buffer=noiseB;s.playbackRate.value=.8+Math.random()*.4;const f=ac.createBiquadFilter();f.type=fType;f.frequency.value=fq;f.Q.value=q||1;const g=ac.createGain();env(g,t,.003,vol,dur);s.connect(f);f.connect(g);g.connect(dest||sG);s.start(t,Math.random()*1.5);s.stop(t+dur+.05)}
+ const FX={
+  clash:(t,v)=>{noise(t,.08,.22*v,'highpass',3000,1);for(const f of[2300,3170,4410])tone(f*(.97+Math.random()*.06),t,.25,'sine',.05*v)},
+  thud:(t,v)=>{tone(90,t,.5,'sine',.5*v,null,40);noise(t,.35,.3*v,'lowpass',400,1)},
+  bell:(t,v)=>{for(const[m,a]of[[1,.22],[2.76,.1],[5.4,.05]])tone(523*m,t,1.6,'sine',a*v)},
+  coin:(t,v)=>{tone(1318,t,.12,'square',.05*v);tone(1976,t+.08,.25,'square',.05*v)},
+  horn:(t,v)=>{const o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(196,t);o.frequency.setValueAtTime(196,t+.35);o.frequency.linearRampToValueAtTime(261.6,t+.42);
+   f.type='lowpass';f.frequency.setValueAtTime(600,t);f.frequency.linearRampToValueAtTime(1400,t+.2);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16*v,t+.08);g.gain.setValueAtTime(.16*v,t+.8);g.gain.exponentialRampToValueAtTime(.0001,t+1.2);
+   o.connect(f);f.connect(g);g.connect(sG);o.start(t);o.stop(t+1.3)},
+  fanfare:(t,v)=>{[[392,0],[523,.14],[659,.28],[784,.42]].forEach(([f,d])=>{tone(f,t+d,d===.42?.8:.2,'triangle',.15*v);tone(f*2,t+d,.15,'square',.02*v)})},
+  lose:(t,v)=>{[[392,0],[349,.25],[311,.5]].forEach(([f,d])=>tone(f,t+d,.5,'triangle',.13*v))},
+  build:(t,v)=>{noise(t,.06,.2*v,'bandpass',1200,3);noise(t+.18,.06,.18*v,'bandpass',900,3)}};
+ function play(k,v=1){if(!cfg.s||!ac||ac.state!=='running')return;const now=ac.currentTime;if(last[k]&&now-last[k]<.12)return;last[k]=now;try{FX[k](now+.01,v)}catch(e){}}
+ // müzik: Hicaz makamında üretilen ud ezgisi, dem ve def; savaşta tempo artar
+ const SCALE=[0,1,4,5,7,8,10,12,13,16,17,19];
+ function pluck(f,t,v){const o=ac.createOscillator(),o2=ac.createOscillator(),fl=ac.createBiquadFilter(),g=ac.createGain();o.type='sawtooth';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f*1.003;
+  fl.type='lowpass';fl.frequency.setValueAtTime(f*6,t);fl.frequency.exponentialRampToValueAtTime(f*1.5,t+.4);env(g,t,.004,v,1.1);o.connect(fl);o2.connect(fl);fl.connect(g);g.connect(mG);o.start(t);o2.start(t);o.stop(t+1.2);o2.stop(t+1.2)}
+ function startDrone(){if(drone)return;const g=ac.createGain();g.gain.value=.045;g.connect(mG);drone=[];
+  for(const f of[73.42,110,146.83]){const o=ac.createOscillator();o.type='sine';o.frequency.value=f;const lf=ac.createOscillator(),lg=ac.createGain();lf.frequency.value=.07+Math.random()*.05;lg.gain.value=.6;lf.connect(lg);lg.connect(o.frequency);o.connect(g);o.start();lf.start();drone.push(o,lf)}}
+ function music(intense){if(!cfg.m)return;startDrone();const now=ac.currentTime;if(nextNote<now)nextNote=now+.1;const beat=intense?.32:.5;
+  while(nextNote<now+.6){const t=nextNote,bar=Math.floor(t/beat)%8;
+   if(Math.random()<(intense?.75:.5)){deg=clamp(deg+[-2,-1,-1,0,1,1,2][(Math.random()*7)|0],0,SCALE.length-1);const f=146.83*Math.pow(2,SCALE[deg]/12);pluck(f,t,intense?.065:.05);if(Math.random()<.2)pluck(f*1.5,t+beat/2,.028)}
+   if(intense||bar%4===0){tone(intense?70:62,t,.35,'sine',intense?(bar%2?.11:.18):.09,mG,40);if(intense&&bar%2)noise(t+beat/2,.06,.05,'bandpass',800,2,mG)}
+   nextNote+=beat*(Math.random()<.15?2:1)}}
+ function tick(){if(!ac||ac.state!=='running')return;const p=S&&S.player,run=!!(S&&S.phase==='play'&&!S.paused&&!S.over);
+  const intense=!!(run&&p&&(S.battles.some(b=>b.ow.includes(p.id))||S.attacks.some(a=>a.tgt===p.id)));
+  if(run||!S)music(intense);
+  const rain=cfg.s&&run&&wxK()==='yagmur';
+  if(rain&&!rainG){const s=ac.createBufferSource();s.buffer=noiseB;s.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=1800;const g=ac.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(sG);s.start();g.gain.linearRampToValueAtTime(.05,ac.currentTime+2);rainG={g,s}}
+  else if(!rain&&rainG){const r=rainG;rainG=null;r.g.gain.linearRampToValueAtTime(0,ac.currentTime+1.5);setTimeout(()=>{try{r.s.stop()}catch(e){}},1800)}
+  if(cfg.s&&run&&ac.currentTime-battleT>.35){battleT=ac.currentTime;const[vx0,vy0]=s2w(0,0),[vx1,vy1]=s2w(innerWidth,innerHeight);
+   if(S.battles.some(b=>b.x>vx0&&b.x<vx1&&b.y>vy0&&b.y<vy1)&&Math.random()<.8)play('clash',clamp(cam.s/12,.25,1));
+   for(const tw of S.towns)if(tw.sg&&tw.sg.ph==='assault'&&tw.x>vx0&&tw.x<vx1&&tw.y>vy0&&tw.y<vy1&&Math.random()<.18){play('thud',clamp(cam.s/14,.3,1));break}}}
+ function set(k,v){cfg[k]=v;save();if(!init())return;if(k==='m')mG.gain.setTargetAtTime(v?.45:0,ac.currentTime,.1);if(k==='s')sG.gain.setTargetAtTime(v?.8:0,ac.currentTime,.1)}
+ function pause(on){if(!ac)return;if(on)ac.suspend().catch(()=>{});else ac.resume().catch(()=>{})}
+ return{unlock,play,tick,set,pause,get cfg(){return cfg}}})();
+addEventListener('pointerdown',()=>SND.unlock(),{capture:true});
+addEventListener('keydown',()=>SND.unlock(),{capture:true});
+
+// ---- 1) kayıt: durum grafiği (paylaşılan nesneler korunur) sıkıştırılıp cihazda saklanır
+const SAVE_SKIP=new Set(['sol','dsol','bsol','va','vb','lastTap','evOpen','stroke','strokeS','cwPend','cwT','wallOpen','hover','selDiv']);
+function u8b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
+function b64u8(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function enc(root){const ids=new Map();let n=0;
+ const w=v=>{if(typeof v==='function')return undefined;if(typeof v==='number')return isFinite(v)?v:{$n:String(v)};if(v===null||typeof v!=='object')return v;
+  if(ArrayBuffer.isView(v))return{$t:v.constructor.name,d:u8b64(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))};
+  const pr=Object.getPrototypeOf(v);if(pr!==Object.prototype&&pr!==null&&!Array.isArray(v)&&!(v instanceof Map)&&!(v instanceof Set))return undefined;
+  if(ids.has(v))return{$r:ids.get(v)};const id=n++;ids.set(v,id);
+  if(v instanceof Map)return{$i:id,$m:[...v].map(([k,x])=>[w(k),w(x)])};
+  if(v instanceof Set)return{$i:id,$s:[...v].map(w)};
+  if(Array.isArray(v))return{$i:id,$a:v.map(x=>{const y=w(x);return y===undefined?null:y})};
+  const o={};for(const k in v){if(SAVE_SKIP.has(k)||k.charCodeAt(0)===95)continue;const x=w(v[k]);if(x!==undefined)o[k]=x}return{$i:id,$o:o}};
+ return w(root)}
+function dec(root){const ids=[];const TA={Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,Float32Array,Float64Array};
+ const r=v=>{if(v===null||typeof v!=='object')return v;
+  if('$r'in v)return ids[v.$r];if('$n'in v)return Number(v.$n);if('$t'in v)return new TA[v.$t](b64u8(v.d).buffer);
+  if('$m'in v){const m=new Map();ids[v.$i]=m;for(const[k,x]of v.$m)m.set(r(k),r(x));return m}
+  if('$s'in v){const s=new Set();ids[v.$i]=s;for(const x of v.$s)s.add(r(x));return s}
+  if('$a'in v){const a=[];ids[v.$i]=a;for(const x of v.$a)a.push(r(x));return a}
+  const o={};ids[v.$i]=o;for(const k in v.$o)o[k]=r(v.$o[k]);return o};
+ return r(root)}
+async function gz(str){if(!window.CompressionStream)return'J'+str;const cs=new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'));return'G'+u8b64(new Uint8Array(await new Response(cs).arrayBuffer()))}
+async function ungz(s){if(s[0]==='J')return s.slice(1);const ds=new Blob([b64u8(s.slice(1))]).stream().pipeThrough(new DecompressionStream('gzip'));return await new Response(ds).text()}
+function saveMeta(slot){try{return JSON.parse(localStorage.getItem('sancak.meta.'+slot)||'null')}catch(e){return null}}
+function metaLine(m){return m?`${esc(m.name)} · ${esc(m.mapName)} · ${mmss(m.time)} · %${m.pct.toFixed(1)} · ${new Date(m.date).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'boş'}
+let saving=false;
+async function saveGame(slot,quiet){if(!S||!S.player||S.phase!=='play'||S.over||saving)return false;saving=true;
+ try{const p=S.player,meta={v:1,map:opts.map,mapName:MAP.meta.name,name:p.name,time:S.time,pct:p.tiles/landTotal*100,date:Date.now(),scen:S.scen||'serbest',diff:opts.diff,ver:VERSION};
+  const json=JSON.stringify({meta,opts:{...opts},S:enc(S),A:{owner:enc(owner),road:enc(road),townAt:enc(townAt),townDef:enc(townDef),cw:cwTown?enc(cwTown):null},cam:{x:cam.x,y:cam.y,s:cam.s}});
+  const z=await gz(json);
+  try{localStorage.setItem('sancak.save.'+slot,z)}catch(e){localStorage.removeItem('sancak.save.'+slot);throw e}
+  localStorage.setItem('sancak.meta.'+slot,JSON.stringify(meta));if(!quiet){toast(`💾 Kaydedildi (${slot==='auto'?'otomatik':'yer '+slot}).`);SND.play('coin')}return true}
+ catch(e){console.warn(e);if(!quiet)toast('Kaydedilemedi: cihazda yer kalmamış olabilir.','bad');return false}finally{saving=false}}
+function delSave(slot){localStorage.removeItem('sancak.save.'+slot);localStorage.removeItem('sancak.meta.'+slot)}
+async function loadGame(slot){const z=localStorage.getItem('sancak.save.'+slot);if(!z){toast('Kayıt bulunamadı.','bad');return false}
+ $('loading').hidden=false;await new Promise(r=>setTimeout(r,30));
+ try{const data=JSON.parse(await ungz(z));Object.assign(opts,data.opts);opts.map=data.meta.map;await loadMap(opts.map);
+  const A=data.A;owner.set(dec(A.owner));road.set(dec(A.road));townAt.set(dec(A.townAt));townDef.set(dec(A.townDef));cwTown=A.cw?dec(A.cw):null;
+  townCache.clear();S=dec(data.S);ensureNew();S.paused=false;S.evOpen=null;S.selDiv=null;S.mode=null;S.lastTap=null;openTown=null;acc=0;
+  refreshTowns();computeAdj();computeSupply();ownDirty=true;rebuildRoads();
+  $('menu').hidden=true;$('hud').hidden=false;$('overlay').hidden=true;$('evCard').hidden=true;$('townCard').hidden=true;$('wallCard').hidden=true;$('divCard').hidden=true;hideCtx();
+  const p=S.player;$('rName').textContent=p.name;$('rCol').style.background=css(p.color);$('spd').textContent=S.speed+'×';$('pauseBtn').textContent='⏸';
+  cam.x=data.cam.x;cam.y=data.cam.y;cam.s=data.cam.s;clampCam();updateHud();toast(`📂 Oyun yüklendi: ${p.name} · ${mmss(S.time)}`);return true}
+ catch(e){console.warn(e);toast('Kayıt açılamadı (bozuk olabilir).','bad');return false}finally{$('loading').hidden=true}}
+setInterval(()=>{if(S&&S.phase==='play'&&!S.over&&!document.hidden)saveGame('auto',true)},45000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(S&&S.phase==='play'&&!S.over)saveGame('auto',true);SND.pause(true)}else SND.pause(false)});
+addEventListener('pagehide',()=>{if(S&&S.phase==='play'&&!S.over)saveGame('auto',true)});
+function renderMenuSaves(){const m=saveMeta('auto'),b=$('contBtn');if(!b)return;b.hidden=!m;if(m)$('contInfo').textContent=`${m.name} · ${m.mapName} · ${mmss(m.time)}`;
+ const any=['auto','1','2','3'].some(s=>saveMeta(s));$('loadBtn').hidden=!any;$('menuQuests').innerHTML=questHTML()}
+function openSaves(mode){const o=$('overlay');const slots=mode==='save'?['1','2','3']:['auto','1','2','3'];
+ o.innerHTML=`<div class="plate" style="max-height:90vh;overflow:auto"><h2>${mode==='save'?'💾 Kaydet':'📂 Kayıtlı oyunlar'}</h2>${slots.map(s=>{const m=saveMeta(s);return`<div class="slot"><div><b>${s==='auto'?'Otomatik kayıt':'Kayıt '+s}</b><small>${metaLine(m)}</small></div>${mode==='save'?`<button data-sv="${s}" class="primary">${m?'Üzerine yaz':'Kaydet'}</button>`:m?`<button data-ld="${s}" class="primary">Yükle</button><button data-del="${s}" title="Sil">🗑</button>`:''}</div>`}).join('')}<button id="ovBack">Geri</button></div>`;
+ o.hidden=false;
+ o.querySelectorAll('[data-sv]').forEach(b=>b.onclick=async()=>{b.disabled=true;await saveGame(b.dataset.sv);showPauseMenu()});
+ o.querySelectorAll('[data-ld]').forEach(b=>b.onclick=async()=>{const s=b.dataset.ld;o.hidden=true;if(S&&S.phase==='play'&&!S.over)saveGame('auto',true);await loadGame(s)});
+ o.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Bu kayıt silinsin mi?')){delSave(b.dataset.del);openSaves(mode);renderMenuSaves()}});
+ $('ovBack').onclick=()=>{if(mode==='save')showPauseMenu();else{o.hidden=true;renderMenuSaves()}}}
+
 // ================================================================ simülasyon adımı
 function step(){
  S.tick++;S.time+=1/TPS;
@@ -1462,11 +1767,11 @@ function step(){
   if(r.pop<mx){const pm=(r.kind==='player'?DEV.plPop:r.kind==='ai'?DEV.aiPop:1)*(1+Math.min(1.5,(r.houses||0)*DEV.housePop/100))*((r.fest||0)>S.tick?1.5:1);
    // yeniden dolum terimi: savaşta nüfus harcayan da toparlanabilir (eskiden düşük nüfus neredeyse hiç artmıyordu)
    r.pop=Math.min(mx,r.pop+Math.max(.4,.0035*r.pop*(1-r.pop/mx),.0011*mx*(1-r.pop/mx))*grow*pm)}else r.pop-=(r.pop-mx)*.01;
-  r.gold+=(r.cap*.000034*gm+r.nTowns*.02+r.mineGold+r.pop*DEV.tax/10000+(r.mkt||0)*DEV.market/TPS+(r.bonus||0)/TPS)*(r.kind==='player'?DEV.plGold:1)}
+  r.gold+=(r.cap*.000034*gm+r.nTowns*.02+r.mineGold+r.pop*DEV.tax/10000*(tk(r,'eko')>=2?1.25:1)+(r.mkt||0)*DEV.market/TPS*(tk(r,'eko')>=1?1.3:1)+(r.bonus||0)/TPS)*(r.kind==='player'?DEV.plGold:1)}
  for(const a of[...S.attacks])if(S.attacks.includes(a))stepAttack(a);
  for(const a of S.attacks)a.mor-=Math.min(.004,S.realms[a.att].lost*.0003);
  for(const r of S.realms)r.lost=0;
- stepFleets();stepBlocks();stepTrade();stepSiege();stepCW();stepDivs();stepFrontMeet();stepBgar();stepClash();stepChests();stepEvents();stepAch();
+ stepFleets();stepBlocks();stepTrade();stepSiege();stepCW();stepDivs();stepFrontMeet();stepBgar();stepClash();stepChests();stepEvents();stepAch();stepDiplo();stepSpies();stepWeather();stepGoal();
  if(S.tick%10===0){stepLoyalty();stepAges();stepMercs();stepGrowth()}
  if(S.tick%20===0){computeAdj();computeSupply()}
  const th=Math.max(2,Math.round(DIFF[opts.diff].think/DEV.aiSpeed));
@@ -1551,7 +1856,7 @@ function draw(now){
   main.setTransform(dpr*s,0,0,dpr*s,-cam.x*s*dpr,-cam.y*s*dpr);
   if(!hideBorders)drawRoutes(s,oldA);
   main.setTransform(dpr,0,0,dpr,0,0);
-  drawOverlays(now,oldA);drawNight()}
+  drawOverlays(now,oldA);drawNight();drawWeather(now)}
 }
 // iki katman: arazi (kamera/mevsim değişince) ve siyasi (sahiplik/ikmal değişince; araziyi kopyalayıp üstüne çizer)
 // görünür alanın çevresinde pay bırakarak çiz: kaydırırken kenarda boşluk kalmaz
@@ -1761,7 +2066,7 @@ function drawOverlays(now,oldA){
   if(c.sea){ctx.fillStyle='#5a3d22';ctx.beginPath();ctx.moveTo(x-4,y+1);ctx.lineTo(x+4,y+1);ctx.lineTo(x+2.5,y+3.5);ctx.lineTo(x-2.5,y+3.5);ctx.fill();ctx.fillStyle=c.back?'#ddd6c4':'#fff4d2';ctx.beginPath();ctx.moveTo(x,y-5);ctx.lineTo(x,y);ctx.lineTo(x+4,y);ctx.fill()}
   else{ctx.fillStyle='#3a2a18';ctx.beginPath();ctx.arc(x,y,2.6,0,7);ctx.fill();ctx.fillStyle=c.back?'#cbbf9f':'#f2c860';ctx.beginPath();ctx.arc(x,y,1.7,0,7);ctx.fill()}}
  // filolar
- for(const f of S.fleets){const i=Math.min(f.path.length-1,f.i|0),t=f.path[i],[x,y]=w2s(tx(t)+.5,ty(t)+.5),col=S.realms[f.owner].color;
+ for(const f of S.fleets){const i=Math.min(f.path.length-1,f.i|0),t=f.path[i],[x,y]=w2s(tx(t)+.5,ty(t)+.5),col=S.realms[f.owner].color;if(f.owner!==S.player?.id&&fogHide(tx(t),ty(t)))continue;
   ctx.fillStyle='#4a321c';ctx.strokeStyle='#1e140a';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x-9,y+2);ctx.lineTo(x+9,y+2);ctx.lineTo(x+5,y+7);ctx.lineTo(x-5,y+7);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle=css(col);ctx.beginPath();ctx.moveTo(x-1,y-12);ctx.lineTo(x-1,y+1);ctx.lineTo(x+8,y);ctx.closePath();ctx.fill();ctx.stroke();
   label(fmt(f.troops),x,y-16,11,'#fff')}
@@ -1824,7 +2129,7 @@ function drawOverlays(now,oldA){
    ctx.fillStyle='#c2412c';ctx.beginPath();ctx.arc(ox,oy,6,0,7);ctx.fill();ctx.strokeStyle='#2a1208';ctx.lineWidth=1.5;ctx.stroke();label('!',ox,oy+4,11,'#fff')}
   if(s>=4.5&&!tw.ruin||s>=9){const fs=clamp(s*1.1,10,16),ly=big?y+tr+s*.7+fs:y+12+fs*.4;
    const war=hostile(tw.owner,S.player?.id??-9);label(tw.name,x,ly,fs,war?'#ffc0b2':'#fff8e6',true)}}
- if(s>=1.2||S.mode==='wall')drawCW(now,s);
+ if(s>=1.2||S.mode==='wall')drawCW(now,s);drawSpy(now,s);
  if((S.mode==='found'||S.mode==='mega')&&S.hover>=0){const t=S.hover,[x,y]=w2s(tx(t)+.5,ty(t)+.5),ok=owner[t]===S.player.id&&canFoundAt(t);
   ctx.strokeStyle=ok?'#a5d08c':'#e26a55';ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(x,y,9*s,0,7);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.stroke()}
  // beylik adları (toprağın ekseni boyunca)
@@ -2000,7 +2305,7 @@ function drawDivs(now,s){if(!S.divs.length)return;const plq=[];
   for(const[v,L,ow]of[[b.va,M[0],b.ow[0]],[b.vb,M[1],b.ow[1]]]){let x=0,y=0,t=0;for(const d of L){const[dx,dy]=divPos(d);x+=dx;y+=dy;t+=d.troops}v.x=x/L.length;v.y=y/L.length;v.troops=t;v.owner=ow;v.n=L.length}
   if(s>=4.5)drawClash(b.va,b.vb,now,z);
   plq.push([b,null,null,null,true])}
- for(const d of S.divs){const[wx,wy]=divPos(d);if(wx<vx0||wx>vx1||wy<vy0||wy>vy1)continue;const col=S.realms[d.owner].color,mine=d.owner===pid;let[x,y]=w2s(wx,wy);
+ for(const d of S.divs){const[wx,wy]=divPos(d);if(wx<vx0||wx>vx1||wy<vy0||wy>vy1)continue;if(d.owner!==S.player?.id&&d.st!=='battle'&&fogHide(wx,wy))continue;const col=S.realms[d.owner].color,mine=d.owner===pid;let[x,y]=w2s(wx,wy);
   if(mine&&d.st==='march'){const[gx,gy]=w2s(d.wx??d.gx,d.wy??d.gy);ctx.setLineDash([6,5]);ctx.lineDashOffset=-now/60;ctx.strokeStyle=css(col,.85);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(gx,gy);ctx.stroke();ctx.setLineDash([])}
   if(d.st==='battle'){if(S.selDiv===d){const k=clamp(s/6,.85,1.25);ctx.strokeStyle='#ffe7a8';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,(16+3*Math.sin(now/180))*k,0,7);ctx.stroke()}continue}
   if(s>=4.5){if(!d.sol){d.sol=[];const NS=90,cols=7;for(let i=0;i<NS;i++){const row=i/cols|0,col=i%cols;d.sol.push({ox:-row*.12+(rnd()-.5)*.02,oy:(col-(cols-1)/2)*.1+(row%2)*.05,ph:rnd()*6,k:row===0?2:UNIT_K[i%UNIT_K.length],dr:rnd()})}
@@ -2024,7 +2329,7 @@ function drawDivs(now,s){if(!S.divs.length)return;const plq=[];
    for(const[v,o,col2]of[[b.va,b.vb,ca],[b.vb,b.va,cb]]){const sd=v.x<o.x||(v.x===o.x&&v===b.va)?-1:1,[,vy]=w2s(v.x,v.y);
     plaque(mx+sd*36*k,Math.max(vy,top+bh),top,col2,'⚔ '+fmt(v.troops)+(v.n>1?' ·'+v.n:''),true,false)}
    continue}
-  plaque(x,y,y-(s>=4.5?z*1.5:0)-bh,col,fmt(d.troops)+stars(d),false,S.selDiv===d)}}
+  plaque(x,y,y-(s>=4.5?z*1.5:0)-bh,col,cmdTag(d)+fmt(d.troops)+stars(d),false,S.selDiv===d)}}
 // ---- kuşatma ordugâhı: çadırlar, mancınık ve uçan taşlar
 // ince güç çubuğu: kazanma olasılığı yüksek olanın rengi çubukta üstün gelir
 function z_ksz(s){return clamp(s*1.1,7,26)}
@@ -2036,7 +2341,7 @@ function drawSiege(tw,now,s){const g=tw.sg,att=S.realms[g.by];if(!att||!att.aliv
  const a=S.attacks.find(q=>q.att===g.by&&q.tgt===tw.owner),z=clamp(s*.6,4,15),zs=solZ(s),col=att.color,dcol=S.realms[tw.owner].color;
  const [vx0,vy0]=s2w(-80,-80),[vx1,vy1]=s2w(innerWidth+80,innerHeight+80);if(tw.x<vx0-8||tw.x>vx1+8||tw.y<vy0-8||tw.y>vy1+8)return;
  const tr=townRadius(tw)*TOWN_K,m=1,R=tr+.9,a0=g.a0??(g.a0=Math.atan2(att.cy-tw.y,att.cx-tw.x));
- const prep=g.ph==='prep',p=prep?clamp((S.tick-g.t0)/(DEV.siegePrep*TPS),0,1):1,assault=!prep&&!g.won;
+ const prep=g.ph==='prep',p=prep?clamp((S.tick-g.t0)/(siegePrepT(g.by,S.attacks.find(q=>q.att===g.by&&q.tgt===tw.owner))*TPS),0,1):1,assault=!prep&&!g.won;
  // yer seçimi (karada): bir kez hesaplanır
  if(!g.spots||Math.abs(g.spR-R)>.4){g.spR=R;g.spots=[];const K=150;for(let i=0;i<K;i++){const ring=i%5,an=a0+(((i/5|0)+ring*.5)/(K/5-1)-.5)*4.4+(rnd()-.5)*.04,rr=R+ring*.2+(rnd()-.5)*.08;
    const x=tw.x+Math.cos(an)*rr,y=tw.y+Math.sin(an)*rr;if(ter[(y|0)*W+(x|0)])g.spots.push({x,y,an,ph:rnd()*6,k:UNIT_K[i%UNIT_K.length]})}
@@ -2115,16 +2420,17 @@ function updateHud(){
  else if(S.mode==='wall')$('hint').innerHTML='';
  else if(S.mode==='div')$('hint').innerHTML=`<b>Tümen kur · ${fmt(Math.floor(p.pop*ratio()))} asker</b><br><span style="color:var(--dim);font-family:system-ui;font-size:13px">Şehrine yakın kendi toprağına dokun. Asker sayısı: Saldırı payı.</span>`;
  else $('hint').innerHTML='';
- {const el=$('divCard'),d=S.selDiv;if(!d||!S.divs.includes(d)){if(!el.hidden)el.hidden=true}else{const h=`<b>🚩 Tümen · ${fmt(d.troops)}</b><span style="color:var(--dim)">${d.st==='battle'?'savaşta':'hedefe dokun'}</span><button id="dvM" title="3 karo içindeki tümenlerini bu tümene kat">🔗</button><button id="dvH" title="En yakın şehrine dön, muhafız ol">🏠</button><button id="dvGo">Dağıt</button><button id="dvX">✕</button>`;
+ {const el=$('divCard'),d=S.selDiv;if(!d||!S.divs.includes(d)){if(!el.hidden)el.hidden=true}else{const h=`<b>🚩 ${d.cmd?CMD[d.cmd.k].i+' '+esc(d.cmd.n)+' '+d.cmd.lv+' · ':'Tümen · '}${fmt(d.troops)}</b><span style="color:var(--dim)">${d.st==='battle'?'savaşta':'hedefe dokun'}</span>${d.cmd?'':'<button id="dvC" title="Komutan ata (1.200 altın)">🎖</button>'}<button id="dvM" title="3 karo içindeki tümenlerini bu tümene kat">🔗</button><button id="dvH" title="En yakın şehrine dön, muhafız ol">🏠</button><button id="dvGo">Dağıt</button><button id="dvX">✕</button>`;
   if(el._h!==h){el._h=h;el.innerHTML=h;$('dvM').onclick=()=>{let n=0;for(const q of S.divs.slice())if(q!==d&&q.owner===d.owner&&q.garr==null&&Math.hypot(q.x-d.x,q.y-d.y)<3&&mergeDivs(q,d))n++;toast(n?`🔗 ${n} tümen birleşti: ${fmt(d.troops)} asker${stars(d)}.`:'Yakında birleşecek tümen yok (3 karo).',n?'':'bad')};
    $('dvH').onclick=()=>{const[tw]=nearestOwnTown(S.player,d.x,d.y);if(tw){divOrder(d,tw.t);toast(`🏠 Tümen ${tw.name} şehrine dönüyor.`)}};
+   if($('dvC'))$('dvC').onclick=()=>openCmd(d);
    $('dvGo').onclick=()=>{disbandDiv(d);toast('Tümen dağıtıldı, askerler nüfusa döndü.')};$('dvX').onclick=()=>{S.selDiv=null}}el.hidden=false}}
- const L=SEASON_LEN,se=SEASONS[S.season];$('season').innerHTML=`${se.i}<span class="sn"> ${se.n}</span> ${mmss(L-S.time%L)}`;$('season').title=se.d;
+ const L=SEASON_LEN,se=SEASONS[S.season];const wk=wxK(),wx=WX[wk];$('season').innerHTML=`${se.i}<span class="sn"> ${se.n}</span> ${mmss(L-S.time%L)}${wk!=='acik'?' '+wx.i:''}`;$('season').title=se.d+(wk!=='acik'?' · '+wx.n+': '+wx.d:'');SND.tick();
  if(!p)return;
  const ag=AGES[p.age],nx=AGES[p.age+1];$('ageName').textContent=ag.n;
  $('ageNext').textContent=nx?`→ ${nx.n} %${Math.min(99,(p.know-ag.need)/(nx.need-ag.need)*100)|0}`:'en yüksek çağ';
  $('ageFill').style.width=(nx?clamp((p.know-ag.need)/(nx.need-ag.need),0,1)*100:100)+'%';
- $('ageCard').title=nx?nx.n+': '+nx.d:'';
+ $('ageCard').title=(nx?nx.n+': '+nx.d+' · ':'')+'Dokun: bilgi ağacı';$('ageNext').textContent+=` · 📜${fmt(p.tp||0)}`;$('ageCard').classList.toggle('glow',techAfford(p));
  updateAdBtn();
  const mt=mercTotal(p);$('mercInfo').textContent=mt?`${fmt(mt)} · −${(mt*MERC_UP*TPS).toFixed(1)}/sn`:MERC_COST+' altın';
  $('gold').textContent=fmt(p.gold);$('goldR').textContent=(p.goldRate>=0?'+':'')+p.goldRate.toFixed(1)+'/sn';
@@ -2135,12 +2441,13 @@ function updateHud(){
  const list=S.realms.filter(r=>r.alive&&r.kind!=='minor').sort((a,b)=>b.tiles-a.tiles);
  const rank=list.indexOf(p)+1;$('rRank').textContent=rank?rank+'.':'';
  const show=list.slice(0,5);if(rank>5)show.push(p);
- $('lbList').innerHTML=show.map(r=>{const k=list.indexOf(r);return`<li class="${r===p?'me':''}" data-id="${r.id}"><span>${k+1}${k===0?' 👑':''}</span><i style="background:${css(r.color)}"></i><span>${esc(r.name)}${r!==p&&hasPact(r.id,p.id)?' ✦':''}</span><span>${(r.tiles/landTotal*100).toFixed(1)}%</span><span style="color:var(--dim)">${fmt(r.pop)}</span></li>`}).join('');
+ $('lbList').innerHTML=show.map(r=>{const k=list.indexOf(r);return`<li class="${r===p?'me':''}" data-id="${r.id}"><span>${k+1}${k===0?' 👑':''}</span><i style="background:${css(r.color)}"></i><span>${esc(r.name)}${r!==p&&allied(r.id,p.id)?' 🤝':r!==p&&hasPact(r.id,p.id)?' ✦':''}</span><span>${(r.tiles/landTotal*100).toFixed(1)}%</span><span style="color:var(--dim)">${fmt(r.pop)}</span></li>`}).join('');
  const rows=[];
  const st=a=>`<small style="color:var(--dim)">${a.cut?'⛓ ':''}${a.sieging!=null?'🏰 ':''}moral ${Math.round(a.mor*100)}%</small>`;
  for(const a of S.attacks){if(a.att===p.id)rows.push(`<div class="out"><span>→ ${esc(realmName(a.tgt))} ${st(a)}</span><b>${fmt(a.troops)}</b><button class="stop" data-stop="${a.tgt}" title="Durdur: ordu cephede tümen olarak toplanır">✋</button></div>`);else if(a.tgt===p.id)rows.push(`<div class="in"><span>← ${esc(S.realms[a.att].name)} ${st(a)}</span><b>${fmt(a.troops)}</b></div>`)}
  for(const b of S.blocks)if(b.owner===p.id)rows.push(`<div class="out"><span>⚓ Abluka</span><b>${mmss(b.life/TPS)}</b></div>`);
  for(const f of S.fleets)if(f.owner===p.id)rows.push(`<div class="out"><span>⚓ ${esc(realmName(owner[f.T]))}</span><b>${fmt(f.troops)}</b></div>`);else if(owner[f.T]===p.id)rows.push(`<div class="in"><span>⚓ ${esc(S.realms[f.owner].name)}</span><b>${fmt(f.troops)}</b></div>`);
+ {const gr=goalRow();if(gr)rows.unshift(gr)}if(S.spies.length)rows.push(`<div class="out"><span>🕵 Casus yolda</span><b>${S.spies.length}</b></div>`);
  $('wars').innerHTML=rows.join('');
  if(!$('townCard').hidden&&openTown)renderTown(openTown);
 }
@@ -2158,7 +2465,7 @@ function renderTown(tw){
   h+=`<div class="kv"><span>Durum</span><b>Harabe</b></div><div class="kv"><span>Korunan</span><b>${tw.market?'Pazar '+tw.market:''}${tw.port?' · Liman':''}${!tw.market&&!tw.port?'—':''}</b></div>
   <button id="tcRestore" class="primary" ${p.gold<c||p.pop<1500||!canRestore(tw)?'disabled':''}>Onar · ${fmt(c)} altın</button>
   <small style="color:var(--dim)">${!canRestore(tw)?'Çok yakında çalışan bir şehir var.':'1.500 nüfus gerekir.'}</small>`}
- else{const wc=wallUpCost(tw),sieged=!!tw.sg,M=c=>mc(tw,c),bc=M(BARR_COST[Math.min(1,tw.barracks|0)]),scost=M(SPEC_COST);
+ else{const wc=wallUpCost(tw),sieged=!!tw.sg,M=c=>mc(tw,c),bc=barrCost(tw),scost=M(SPEC_COST);
   if(tw.mega){const c=tw.cw;h+=`<div class="kv"><span>Mega şehir</span><b style="color:var(--gold2)">geliştirmeler %75 ucuz</b></div>`+(c?`<div class="kv"><span>Büyük sur</span><b>${c.hp>0?CW_MAT[c.lv].n+' · '+fmt(c.hp)+'/'+fmt(c.hpMax):'Yıkık'}</b></div><button id="tcCWo" class="primary">🏰 Sur geliştirmeleri</button>`:`<button id="tcCW" class="primary">✏ Sur çek <small>(parmağınla şehrin çevresine çiz · karo başı ${CW_TILE} altın)</small></button>`)}
   h+=`<div class="res" title="Çevredeki kaynaklar (5 karo)">${resLine(tw.res,true)}</div>
   <div class="kv"><span>Ticaret geliri</span><b>${fmt(tw.earned)} altın</b></div><div class="kv"><span>Kervanlar</span><b>${tw.active} / ${capN}</b></div>
@@ -2170,7 +2477,7 @@ function renderTown(tw){
   ${tw.guard>=50?'<button id="tcGuard">🚩 Muhafızı tümene çevir</button>':'<small style="color:var(--dim)">Muhafız için: tümenine dokun, sonra bu şehre dokun.</small>'}
   <div class="kv"><span>Şehir gelişimi</span><b>%${Math.round((tw.grow||0)*100)}</b></div><div class="bar"><i style="width:${Math.round(((tw.grow||0)%1||((tw.grow||0)>=1?1:0))*100)}%"></i></div>
   <button id="tcHouse" class="primary" ${p.gold<houseCost(tw)?'disabled':''}>${'🏠 Evler ekle · '+fmt(houseCost(tw))} <small>(+${DEV.houseCap} nüfus sınırı, +%${DEV.housePop} artış)</small></button>
- <button id="tcFest" ${p.gold<mc(tw,600)||(p.fest||0)>S.tick?'disabled':''}>🎉 Şenlik · ${fmt(mc(tw,600))} <small>${(p.fest||0)>S.tick?'sürüyor':'(60 sn nüfus artışı ×1,5, sadakat +20)'}</small></button>
+ <button id="tcFest" ${p.gold<festCost(tw)||(p.fest||0)>S.tick?'disabled':''}>🎉 Şenlik · ${fmt(festCost(tw))} <small>${(p.fest||0)>S.tick?'sürüyor':'(60 sn nüfus artışı ×1,5, sadakat +20)'}</small></button>
   <button id="tcMarket" ${tw.market>=3||p.gold<M(1500)?'disabled':''}>Pazarı geliştir · ${fmt(M(1500))} <small>(+1 kervan, +${DEV.market} altın/sn)</small></button>
   <button id="tcPort" ${tw.port||!portOK(tw)||p.gold<M(1500)?'disabled':''}>${tw.port?'Liman kuruldu':portOK(tw)?'Liman kur · '+fmt(M(1500)):'Liman kurulamaz (kıyı uzak)'}</button>
   <button id="tcWalls" ${(tw.walls|0)>=3||p.gold<wc?'disabled':''}>${(tw.walls|0)>=3?'Burçlu kale tamam':(tw.walls?'Surları yükselt → ':'Sur kur → ')+WALL_N[(tw.walls|0)+1]+' · '+fmt(wc)}${(tw.walls|0)<3&&tw.res.orman>8?' <small>(kereste indirimi)</small>':''}</button>
@@ -2181,13 +2488,13 @@ function renderTown(tw){
  if(el._h===h&&!el.hidden)return;el._h=h;
  el.innerHTML=h;el.hidden=false;
  if($('tcGuard'))$('tcGuard').onclick=()=>{if(tw.guard>=50){const d=makeDiv(p,tw.x,tw.y+.6,Math.floor(tw.guard));tw.guard=0;S.selDiv=d;el.hidden=true;openTown=null;toast(`🚩 ${fmt(d.troops)} muhafız tümen oldu. Hedefe dokun.`)}};
- if($('tcFest'))$('tcFest').onclick=()=>{const c=mc(tw,600);if(p.gold<c||(p.fest||0)>S.tick)return;p.gold-=c;p.fest=S.tick+600;tw.loy=Math.min(100,(tw.loy??70)+20);buildFx(tw);toast(`🎉 ${tw.name} şenlik yapıyor: 60 sn nüfus artışı ×1,5!`,'',tw);renderTown(tw)};
+ if($('tcFest'))$('tcFest').onclick=()=>{const c=festCost(tw);if(p.gold<c||(p.fest||0)>S.tick)return;p.gold-=c;p.fest=S.tick+600;tw.loy=Math.min(100,(tw.loy??70)+20);buildFx(tw);toast(`🎉 ${tw.name} şenlik yapıyor: 60 sn nüfus artışı ×1,5!`,'',tw);renderTown(tw)};
  if($('tcGar'))$('tcGar').onclick=()=>{const n=Math.floor(p.pop*ratio());if(n<50)return;p.pop-=n;if(tw.sg&&tw.sg.ph==='assault'&&!tw.sg.won){tw.sg.def+=n;tw.sg.def0+=n}else tw.guard=(tw.guard||0)+n;toast(`🛡 ${tw.name} garnizonu: +${fmt(n)} asker.`,'',tw);renderTown(tw)};
- if($('tcHouse'))$('tcHouse').onclick=()=>{if(addHouses(p,tw)){toast(`🏠 ${tw.name}: yeni evler yapıldı (gelişim %${Math.round(tw.grow*100)}).`);renderTown(tw)}};
+ if($('tcHouse'))$('tcHouse').onclick=()=>{if(addHouses(p,tw)){Q.add('houses',1);toast(`🏠 ${tw.name}: yeni evler yapıldı (gelişim %${Math.round(tw.grow*100)}).`);renderTown(tw)}};
  if($('tcWalls'))$('tcWalls').onclick=()=>{const c=wallUpCost(tw);if(p.gold>=c&&(tw.walls|0)<3){p.gold-=c;tw.walls=(tw.walls|0)+1;buildFx(tw);toast(`🏰 ${tw.name}: ${WALL_N[tw.walls]} yükseldi.`);renderTown(tw)}};
  if($('tcCW'))$('tcCW').onclick=()=>startWallDraw(tw);
  if($('tcCWo'))$('tcCWo').onclick=()=>openWall(tw);
- if($('tcBarr'))$('tcBarr').onclick=()=>{const c=mc(tw,BARR_COST[Math.min(1,tw.barracks|0)]);if(p.gold>=c&&(tw.barracks|0)<2){p.gold-=c;tw.barracks=(tw.barracks|0)+1;buildFx(tw);toast(`⚔ ${tw.name} kışlası ${tw.barracks===1?'kuruldu':'büyüdü'}.`);renderTown(tw)}};
+ if($('tcBarr'))$('tcBarr').onclick=()=>{const c=barrCost(tw);if(p.gold>=c&&(tw.barracks|0)<2){p.gold-=c;tw.barracks=(tw.barracks|0)+1;buildFx(tw);toast(`⚔ ${tw.name} kışlası ${tw.barracks===1?'kuruldu':'büyüdü'}.`);renderTown(tw)}};
  {const cv2=$('tcImg');if(cv2){const g=cv2.getContext('2d'),sp=townSprite(tw);g.clearRect(0,0,256,150);g.imageSmoothingQuality='high';const k=texNat.width/W;g.drawImage(texNat,(tw.x-4)*k,(tw.y-4+53/TP)*k,8*k,150/TP*k,0,0,256,150);const o=(sp.width-256)/2;g.drawImage(sp,o,o+53,256,150,0,0,256,150)}}
  el.querySelectorAll('[data-spec]').forEach(b=>b.onclick=()=>{const sc=mc(tw,SPEC_COST);if(p.gold>=sc&&!tw.spec){p.gold-=sc;tw.spec=b.dataset.spec;refreshTowns();toast(`${SPECS[tw.spec].i} ${tw.name} artık ${SPECS[tw.spec].n}.`);renderTown(tw)}});
  $('tcClose').onclick=()=>{el.hidden=true;openTown=null};
@@ -2220,7 +2527,12 @@ function openCtx(sx,sy,t){
   btn('fleet','Filo gönder',coastal(t),coastal(t)?'':'kıyıda değil');
   if(o>=0&&border){const g=bgarFor(p.id,o),n=Math.floor(p.pop*ratio());btn('bgar',g?'🛡 Sınır garnizonunu güçlendir':'🛡 Sınır garnizonu kur',n>=50,`${fmt(n)} asker · yalnızca savunur${g?' · şu an '+fmt(g.troops):''}`);if(g)btn('bgarX','Sınır garnizonunu geri çağır',true,fmt(g.troops)+' asker nüfusa döner')}
   if(o>=0&&S.realms[o].kind==='ai'&&border)btn('trib','💰 Haraç iste',!hasPact(p.id,o),`güç oranı ×${(p.pop/Math.max(1,S.realms[o].pop)).toFixed(1)} (×1.8 gerekir)`);
-  if(o>=0&&S.realms[o].kind==='ai')btn('pact','Pakt öner',!hasPact(p.id,o),hasPact(p.id,o)?mmss(pactLeft(p.id,o)):'3:00');
+  if(o>=0&&S.realms[o].kind==='ai')btn('pact','Pakt öner',!hasPact(p.id,o),allied(p.id,o)?'müttefik':hasPact(p.id,o)?mmss(pactLeft(p.id,o)):'3:00');
+  if(o>=0&&S.realms[o].kind==='ai'){const e=S.realms[o];
+   if(allied(p.id,o))btn('unally','✂ İttifakı boz',true,'itibar −25');else btn('ally','🤝 İttifak öner',!atWar(p.id,o),`itibar %${S.rep|0}`);
+   if(atWar(p.id,o)&&!allied(p.id,o))btn('cease','🕊 Ateşkes satın al',p.gold>=ceaseCost(p,e),`${fmt(ceaseCost(p,e))} altın · 4 dk`)}
+  {const st=o>=0?spyTown(t,o):null;if(st&&!allied(p.id,o)){btn('spy','🕵 Casus gönder',p.gold>=SPY.intel.c,`${SPY.intel.c} altın · %${SPY.intel.p*100|0} · ${st.name}`);
+   btn('burn','🔥 Ambarları yak',p.gold>=SPY.burn.c,`${SPY.burn.c} altın · %${SPY.burn.p*100|0}`);btn('riot','📢 İsyan kışkırt',p.gold>=SPY.riot.c,`${SPY.riot.c} altın · %${SPY.riot.p*100|0}`)}}
   const wt=o>=0?nearTown(t,o):null;if(wt&&wt.walls&&!wt.ruin)h+=`<small style="color:var(--dim);padding:2px 5px">🏰 ${esc(wt.name)} surlu: önce kuşatılmalı (${WALL_N[wt.walls|0]}, ${mmss(siegeNeed(p.id,wt)/TPS)})</small>`;
  }
  if(o===-2&&isSea[t])btn('block','Abluka filosu',p.gold>=BLOCK_GOLD&&p.pop>=BLOCK_POP+100,`${BLOCK_GOLD} altın · ${BLOCK_POP} asker`);
@@ -2231,6 +2543,8 @@ function openCtx(sx,sy,t){
   if(a==='attack'){if(o>=0)toast('⚔ Düşmana saldırmak için tümen gerekir: kırmızı + ile tümen kur, tümene dokun, sonra hedefe dokun.','bad');else launchAttack(p,o,ratio())}else if(a==='fleet')sendFleet(p,t,ratio());else if(a==='pact')proposePact(p,S.realms[o]);else if(a==='block')sendBlockade(p,t);
   else if(a==='bgar'){const g=addBorderGarrison(p,o,p.pop*ratio());if(g)toast(`🛡 ${realmName(o)} sınırına garnizon yayıldı: ${fmt(g.troops)} asker. Saldırıları yavaşlatır, yakındaki savaşlara katılır.`,'',{x:g.cx,y:g.cy});else toast('Garnizon için en az 50 asker gerekir.','bad')}
   else if(a==='trib')demandTribute(p,S.realms[o]);
+  else if(a==='ally')proposeAlliance(p,S.realms[o]);else if(a==='unally')breakAlliance(p,S.realms[o]);else if(a==='cease')buyCeasefire(p,S.realms[o]);
+  else if(a==='spy'||a==='burn'||a==='riot'){const st=spyTown(t,o);if(st)sendSpy(p,st,a==='spy'?'intel':a)}
   else if(a==='bgarX'){const g=bgarFor(p.id,o);if(g){recallBorderGarrison(g);toast('🛡 Sınır garnizonu geri çağrıldı.')}}else if(a==='town'){openTown=tw;renderTown(tw)}}
 }
 function hideCtx(){$('ctx').hidden=true}
@@ -2245,13 +2559,13 @@ function tap(t,sx,sy){
   const p=newRealm(opts.name||'Benim Beyliğim',[232,178,64],'player');S.player=p;
   claimDisk(p,t,4);makeTown(p,t,true);refreshTowns();computeAdj();computeSupply();
   S.phase='play';$('rName').textContent=p.name;$('rCol').style.background=css(p.color);
-  toast('Beyliğin kuruldu! Çevredeki boş topraklara dokunarak genişle.');return}
+  toast('Beyliğin kuruldu! Çevredeki boş topraklara dokunarak genişle.');SND.play('bell');applyScen(p);refreshTowns();computeAdj();computeSupply();return}
  const p=S.player;
  if(S.mode==='found'){
   if(owner[t]!==p.id){toast('Yerleşimi kendi toprağına kurmalısın.','bad');return}
   if(!canFoundAt(t)){toast('Başka bir şehre çok yakın.','bad');return}
   const c=foundCost(p);if(p.gold<c){toast(`Yetersiz altın (${fmt(c)} gerekli).`,'bad');return}
-  found(p,t);S.mode=null;$('foundBtn').classList.remove('on');toast('Yeni yerleşim kuruldu! Kervanları ticarete başlayacak.');return}
+  found(p,t);S.mode=null;$('foundBtn').classList.remove('on');SND.play('bell');toast('Yeni yerleşim kuruldu! Kervanları ticarete başlayacak.');return}
  if(S.mode==='mega'){
   if(owner[t]!==p.id){toast('Mega şehri kendi toprağına kurmalısın.','bad');return}
   if(!canFoundAt(t)){toast('Başka bir şehre çok yakın.','bad');return}
@@ -2274,6 +2588,7 @@ function tap(t,sx,sy){
 }
 function orderSel(t){const d=S.selDiv;if(!d)return;const k=divOrder(d,t);
  if(!k){toast('Tümen oraya gidemez.','bad');return}
+ if(k==='sea'||k==='seafail'){S.selDiv=null;return}
  if(k==='guard')toast(`🛡 Tümen ${S.towns[d.town].name} şehrini korumaya gidiyor.`);
  else if(k==='join')toast('⚔ Tümen savaşa yardıma gidiyor: varınca ordular birleşir.');
  else if(k==='attack')toast(d.tgt>=0?`⚔ Tümen ${realmName(d.tgt)} üzerine yürüyor.`:'Tümen boş topraklara yürüyor.');
@@ -2358,13 +2673,14 @@ $('divBtn').onclick=()=>{if(!S||S.phase!=='play')return;if(S.mode==='div'){S.mod
  S.mode='div';S.selDiv=null;$('divBtn').classList.add('on')};
 $('menuBtn').onclick=showPauseMenu;
 $('mercBtn').onclick=()=>{if(S&&S.phase==='play'){if(!$('ctx').hidden)hideCtx();else openMercs()}};
-function showPauseMenu(){S.paused=true;const o=$('overlay');o.innerHTML=`<div class="plate"><h2>Duraklatıldı</h2><button class="primary" id="ovRes">Devam et (Esc)</button><button id="ovMenu">Maçtan ayrıl</button><div style="text-align:left;font-size:12px;max-height:34vh;overflow:auto;margin-top:6px"><b>🏆 Başarımlar</b>${ACH.map(([id,n,d,,g])=>`<div style="color:${S.ach&&S.ach[id]?'var(--gold2)':'var(--dim)'}">${S.ach&&S.ach[id]?'✓':'○'} ${n} <small>· ${d} · ${fmt(g)} altın</small></div>`).join('')}</div>${ADS.privacyRequired?'<button id="ovPriv">Gizlilik seçenekleri</button>':''}</div>`;o.hidden=false;$('ovRes').onclick=resume;$('ovMenu').onclick=toMenu;
+function showPauseMenu(){S.paused=true;const o=$('overlay');o.innerHTML=`<div class="plate" style="max-height:92vh;overflow:auto"><h2>Duraklatıldı</h2><button class="primary" id="ovRes">Devam et (Esc)</button><button id="ovSave">💾 Kaydet</button><button id="ovLoad">📂 Kayıtlı oyunlar</button><div class="seg"><button id="ovMus" class="${SND.cfg.m?'on':''}">🎵 Müzik</button><button id="ovSnd" class="${SND.cfg.s?'on':''}">🔊 Efekt</button></div><button id="ovMenu">Maçtan ayrıl</button><div style="text-align:left;font-size:12px;max-height:34vh;overflow:auto;margin-top:6px">${questHTML()}<div style="color:var(--dim);margin:4px 0">🕊 İtibar %${S.rep|0} · senaryo: ${SCEN[S.scen||'serbest'].n} · v${VERSION}</div><b>🏆 Başarımlar</b>${ACH.map(([id,n,d,,g])=>`<div style="color:${S.ach&&S.ach[id]?'var(--gold2)':'var(--dim)'}">${S.ach&&S.ach[id]?'✓':'○'} ${n} <small>· ${d} · ${fmt(g)} altın</small></div>`).join('')}</div>${ADS.privacyRequired?'<button id="ovPriv">Gizlilik seçenekleri</button>':''}</div>`;o.hidden=false;$('ovRes').onclick=resume;$('ovMenu').onclick=toMenu;$('ovSave').onclick=()=>openSaves('save');$('ovLoad').onclick=()=>openSaves('load');
+ $('ovMus').onclick=()=>{SND.set('m',!SND.cfg.m);showPauseMenu()};$('ovSnd').onclick=()=>{SND.set('s',!SND.cfg.s);showPauseMenu()};
  if($('ovPriv'))$('ovPriv').onclick=()=>ADS.privacyForm()}
 function resume(){$('overlay').hidden=true;S.paused=false;$('pauseBtn').textContent='⏸'}
-function gameOver(win){S.over=true;const o=$('overlay'),p=S.player;
- o.innerHTML=`<div class="plate"><h2>${win?'Zafer!':'Beyliğin yıkıldı'}</h2><p class="serif">${win?esc(MAP.meta.name)+' senin hâkimiyetinde.':'Toprakların başka bir beyliğe geçti.'}</p><p style="color:var(--dim)">Süre ${mmss(S.time)} · Toprak ${(p.tiles/landTotal*100).toFixed(1)}% · Ticaret ${fmt(p.earned)} altın</p><button class="primary" id="ovMenu">Ana menü</button></div>`;
+function gameOver(win,why){S.over=true;const o=$('overlay'),p=S.player;delSave('auto');SND.play(win?'fanfare':'lose');
+ o.innerHTML=`<div class="plate"><h2>${win?'Zafer!':'Beyliğin yıkıldı'}</h2><p class="serif">${why?esc(why):win?esc(MAP.meta.name)+' senin hâkimiyetinde.':'Toprakların başka bir beyliğe geçti.'}</p><p style="color:var(--dim)">Süre ${mmss(S.time)} · Toprak ${(p.tiles/landTotal*100).toFixed(1)}% · Ticaret ${fmt(p.earned)} altın</p><button class="primary" id="ovMenu">Ana menü</button></div>`;
  o.hidden=false;$('ovMenu').onclick=()=>{toMenu();ADS.maybeInterstitial()}}
-function toMenu(){$('wallCard').hidden=true;$('megaBtn').classList.remove('on');S=null;resetOwners();$('divCard').hidden=true;$('divBtn').classList.remove('on');$('overlay').hidden=true;$('hud').hidden=true;$('menu').hidden=false;$('townCard').hidden=true;hideCtx();$('toasts').innerHTML='';$('hint').innerHTML='';fitCam();cam.s*=1.6;cam.x+=innerWidth/cam.s*.3}
+function toMenu(){if(S&&S.phase==='play'&&!S.over)saveGame('auto',true);$('evCard').hidden=true;$('wallCard').hidden=true;$('megaBtn').classList.remove('on');S=null;resetOwners();$('divCard').hidden=true;$('divBtn').classList.remove('on');$('overlay').hidden=true;$('hud').hidden=true;$('menu').hidden=false;$('townCard').hidden=true;hideCtx();$('toasts').innerHTML='';$('hint').innerHTML='';fitCam();cam.s*=1.6;cam.x+=innerWidth/cam.s*.3;setTimeout(renderMenuSaves,400)}
 
 // ================================================================ reklamlar
 // Yalnızca Android uygulamasında (Capacitor + AdMob) çalışır; tarayıcıda hiçbir şey yapmaz.
@@ -2439,6 +2755,10 @@ function openDev(){const el=$('devPanel'),v=(k,x)=>{const i=DEV_INFO.find(q=>q[0
  $('devOk').onclick=$('devX').onclick=()=>{saveDev();el.hidden=true}}
 $('devBtn').onclick=openDev;
 $('start').onclick=async()=>{const b=$('start');if(b.disabled)return;b.disabled=true;try{await ADS.maybeInterstitial()}finally{b.disabled=false}opts.name=$('nameIn').value.trim()||'Benim Beyliğim';await loadMap(opts.map);$('menu').hidden=true;$('hud').hidden=false;newGame();fitCam();updateHud()};
+$('contBtn').onclick=()=>loadGame('auto');$('loadBtn').onclick=()=>openSaves('load');
+document.querySelectorAll('#scenRow button').forEach(b=>b.onclick=()=>{opts.scen=b.dataset.s;document.querySelectorAll('#scenRow button').forEach(x=>x.classList.toggle('on',x===b));$('scenD').textContent=SCEN[opts.scen].d});
+$('ageCard').onclick=()=>{if(S&&S.phase==='play'){if(!$('ctx').hidden)hideCtx();else openTech()}};
+$('verTxt').textContent='Sürüm '+VERSION;renderMenuSaves();
 
 addEventListener('resize',resize);
 buildSprites();resize();requestAnimationFrame(loop);
